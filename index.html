@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ECEFEB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1511" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prancheta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Prancheta tática</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Ajustes do app instalado */
+:root{color-scheme:light}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+button,select,.slot,.pl,.br{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+/* Layout: cabeçalho compacto no topo, campo em pé ocupando a altura, faixa lateral à direita com os dois bancos. */
+:root{
+  --bg:#ECEFEB; --panel:#FFFFFF; --panel2:#F2F5F1; --ink:#142019; --muted:#56675D; --line:#D0D8D2;
+  --accent:#F2B01E; --accent-ink:#2B1F00; --danger:#B3261E; --focus:#1F6FEB;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0E1511; --panel:#17211B; --panel2:#1F2B24; --ink:#E7EFE9; --muted:#9AAEA2; --line:#2C3B32; --danger:#FF8A80; --focus:#7AB0FF; color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0E1511; --panel:#17211B; --panel2:#1F2B24; --ink:#E7EFE9; --muted:#9AAEA2; --line:#2C3B32; --danger:#FF8A80; --focus:#7AB0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font:500 15px/1.35 var(--f-body);
+  min-height:560px; display:flex; flex-direction:column; gap:10px; overflow-x:hidden;
+  padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* Cabeçalho */
+.top{display:grid;gap:8px;flex:none}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font:700 28px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.st{font:600 12px var(--f-body);color:var(--muted)}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.danger{color:var(--danger)}
+.btn.ic{width:44px;padding:0}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tc{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;min-width:0}
+.kitbtn{width:52px;height:52px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+.kitbtn svg{width:100%;height:100%;display:block}
+.tcb{min-width:0;display:grid;gap:4px}
+.tag{font:600 11px var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sel{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px}
+select{min-height:44px;min-width:0;max-width:100%;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:0 8px;font-weight:600;font-size:14px}
+@media (max-width:560px){.teams{grid-template-columns:1fr}}
+
+/* Campo e bancos */
+.stage{flex:1;min-height:0;display:flex;gap:10px}
+.fw{flex:1;min-width:0;min-height:0;container-type:size;display:grid;place-items:center}
+.field{position:relative;width:min(100cqw,calc(100cqh*68/105));aspect-ratio:68/105;container-type:inline-size;border-radius:12px;overflow:hidden;touch-action:none;box-shadow:0 0 0 3px var(--line);-webkit-user-select:none;user-select:none;background:#2F7D46}
+.pitch{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pl{position:absolute;transform:translate(-50%,-52%);width:14cqw;display:flex;flex-direction:column;align-items:center;gap:.5cqw;touch-action:none;cursor:grab;z-index:3}
+.pl svg{width:8.8cqw;height:8.8cqw;display:block;filter:drop-shadow(0 .5cqw .7cqw rgba(0,0,0,.4))}
+.pl .nm{max-width:14cqw;padding:.2cqw 1.1cqw;border-radius:1cqw;background:rgba(10,20,14,.74);color:#fff;font:600 2.3cqw/1.25 var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot{position:absolute;transform:translate(-50%,-50%);width:9.2cqw;height:9.2cqw;border-radius:50%;border:.5cqw dashed rgba(255,255,255,.9);display:grid;place-items:center;font:700 2.5cqw var(--f-display);letter-spacing:.04em;color:#fff;z-index:2;cursor:pointer;background:color-mix(in srgb,var(--tc) 40%,transparent)}
+.tlabel{position:absolute;left:2cqw;z-index:2;display:flex;align-items:center;gap:1.2cqw;padding:.6cqw 1.8cqw;border-radius:99px;background:rgba(10,20,14,.72);color:#fff;font:600 2.2cqw/1.2 var(--f-body);max-width:44cqw}
+.tlabel.bottom{bottom:1.2cqw}.tlabel.top{top:1.2cqw}
+.tlabel i{flex:none;width:2.4cqw;height:2.4cqw;border-radius:50%;background:var(--tc);border:1px solid rgba(255,255,255,.75)}
+.tlabel span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lift{opacity:.3}
+.strip{width:clamp(130px,22%,176px);flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
+.bench{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bench.drop{outline:3px solid var(--accent);outline-offset:-3px}
+.bench header{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bench .sw{flex:none;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.3)}
+.bench b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 15px/1.1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.bench small{margin-left:auto;flex:none;color:var(--muted);font:600 12px var(--f-body)}
+.blist{flex:1;min-height:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch}
+.br{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;align-items:center;min-height:46px;padding:4px 6px;border-radius:10px;background:var(--panel2);touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
+.br svg{width:36px;height:36px;display:block}
+.br .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
+.empty{padding:10px;color:var(--muted);font-size:13px;display:grid;gap:8px}
+.empty .btn{min-height:40px;font-size:13px;padding:0 10px}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:1000;transform:translate(-50%,-50%)}
+.ghost svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+
+/* Janelas */
+.ov{position:fixed;inset:0;z-index:50;background:rgba(6,14,9,.62);display:grid;place-items:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(100%,880px);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.sheet.big{height:min(100%,920px)}
+.sheet.small{width:min(100%,440px)}
+.sh{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.sh h2{margin:0 auto 0 0;font:700 22px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.cbody{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr)}
+.cl{overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);min-height:0}
+.ci{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:46px;padding:4px 8px;border-radius:10px;border:1px solid transparent;background:var(--panel2);cursor:pointer;text-align:left}
+.ci.on{outline:2px solid var(--accent);background:var(--panel)}
+.ci .ic svg{width:34px;height:34px;display:block}
+.ci .cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
+.ci small{color:var(--muted);font-weight:600}
+.ce{overflow-y:auto;padding:14px;display:grid;gap:18px;align-content:start;min-height:0;min-width:0}
+.ce h3{margin:0;font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+label{display:block;font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+input[type=text],input:not([type]),textarea{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:8px 10px;font-size:16px;min-width:0}
+textarea{min-height:110px;resize:vertical}
+.sec{display:grid;gap:10px;min-width:0}
+.rowh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rowh h3{margin-right:auto}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.kit{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start}
+.kprev{width:120px;height:120px;padding:8px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.kprev svg{width:100%;height:100%;display:block}
+.kctl{display:grid;gap:10px;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .mini{width:24px;height:24px;display:block}
+.chip .mini svg{width:100%;height:100%;display:block}
+.cs{min-height:44px;padding:0 12px 0 6px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.cs[aria-pressed="true"]{outline:3px solid var(--accent)}
+.cs .sw{width:30px;height:30px;border-radius:8px;border:1px solid rgba(0,0,0,.35)}
+.pal{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.pw{height:44px;border-radius:10px;border:1px solid rgba(0,0,0,.3);cursor:pointer;padding:0}
+.pw.on{outline:3px solid var(--accent);outline-offset:2px}
+.tone{position:relative;height:46px;border-radius:12px;border:1px solid var(--line);touch-action:none;cursor:pointer}
+.tone i{position:absolute;top:-4px;bottom:-4px;width:12px;transform:translateX(-50%);border-radius:7px;border:3px solid #fff;box-shadow:0 0 0 1.5px #000;pointer-events:none}
+.hint{color:var(--muted);font-size:13px}
+.pr{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.squad{display:grid;gap:6px}
+.pdh{display:flex;align-items:center;gap:12px}
+.pdh svg{width:56px;height:56px;display:block}
+.pbody{padding:14px;display:grid;gap:12px}
+.plist{padding:10px;display:grid;gap:6px;overflow-y:auto;min-height:0}
+.pk{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;min-height:50px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;text-align:left}
+.pk svg{width:40px;height:40px;display:block}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;max-width:min(92vw,420px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;text-align:center}
+@media (max-width:640px){
+  .cbody{grid-template-columns:1fr;grid-template-rows:minmax(0,34%) minmax(0,1fr)}
+  .cl{border-right:0;border-bottom:1px solid var(--line)}
+  .kit{grid-template-columns:1fr}
+  .pal{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="shirtClip"><path d="M32 6 L8 18 L0 44 L18 50 L24 38 L24 94 Q50 98 76 94 L76 38 L82 50 L100 44 L92 18 L68 6 Q50 20 32 6 Z"/></clipPath></defs></svg>
+
+<header class="top">
+  <div class="bar">
+    <h1>Prancheta tática</h1>
+    <span class="st" id="saveSt" role="status"></span>
+    <button class="btn" data-act="open-clubs">Clubes</button>
+    <button class="btn" data-act="flip">Inverter lados</button>
+    <button class="btn" data-act="reset">Voltar à formação</button>
+  </div>
+  <div class="teams" id="teams"></div>
+</header>
+
+<main class="stage">
+  <div class="fw"><div class="field" id="field"></div></div>
+  <aside class="strip" id="strip" aria-label="Bancos de reservas"></aside>
+</main>
+
+<div class="ov" id="ovClubs" hidden>
+  <section class="sheet big" role="dialog" aria-modal="true" aria-labelledby="clubsT">
+    <header class="sh"><h2 id="clubsT">Clubes e elencos</h2><button class="btn primary" data-act="close-ov">Pronto</button></header>
+    <div class="cbody"><nav class="cl" id="cl" aria-label="Clubes"></nav><div class="ce" id="ce"></div></div>
+  </section>
+</div>
+<div class="ov" id="ovPlayer" hidden>
+  <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="plT">
+    <header class="sh"><h2 id="plT">Jogador</h2></header>
+    <div class="pbody" id="pbody"></div>
+  </section>
+</div>
+<div class="ov" id="ovPick" hidden>
+  <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="pkT">
+    <header class="sh"><h2 id="pkT">Escolher jogador</h2><button class="btn" data-act="close-ov">Fechar</button></header>
+    <div class="plist" id="plist"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- utilidades ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const hexRgb = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const rgbHex = a => '#' + a.map(v => Math.round(clamp(v,0,255)).toString(16).padStart(2,'0')).join('');
+const mix = (a, b, t) => a.map((v,i) => v + (b[i]-v)*t);
+const lum = h => { const [r,g,b] = hexRgb(h).map(v => { v/=255; return v <= .03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); }); return .2126*r + .7152*g + .0722*b; };
+const rid = p => p + Math.random().toString(36).slice(2, 9);
+const clone = o => JSON.parse(JSON.stringify(o));
+const byId = id => document.getElementById(id);
+
+/* ---------- paleta ---------- */
+const PALETTE = [
+  {n:'Branco',h:'#FFFFFF'},{n:'Preto',h:'#101214'},{n:'Prata',h:'#B8BEC6'},{n:'Dourado',h:'#D4AF37'},
+  {n:'Vermelho',h:'#D81F26'},{n:'Grená',h:'#7A1230'},{n:'Laranja',h:'#F07F13'},{n:'Amarelo',h:'#F6D100'},
+  {n:'Verde',h:'#1E9E4B'},{n:'Azul-claro',h:'#4FA8E8'},{n:'Azul',h:'#1F57C9'},{n:'Azul-marinho',h:'#0F2A5C'},
+  {n:'Roxo',h:'#6B3FA0'},{n:'Rosa',h:'#E86AA6'},{n:'Marrom',h:'#7B4A2B'},{n:'Cinza',h:'#7A8089'}
+];
+const W='#FFFFFF', B='#101214', R='#D81F26', BL='#1F57C9', YE='#F6D100', GR='#7A1230', DG='#0E7C3A', GN='#1E9E4B', SK='#3F8FE0', GD='#D4AF37', OR='#F07F13';
+
+const STYLES = [['solid','Lisa'],['hstripes','Listras horizontais'],['vstripes','Listras verticais'],['hband','Faixa horizontal'],['dband','Faixa diagonal'],['half','Metade'],['grad','Degradê']];
+
+const PRESETS = [
+  {n:'Azul e branca, listras verticais', kit:{s:'vstripes',n:2,c:[BL,W,W]}},
+  {n:'Metade vermelha, metade azul', kit:{s:'half',n:2,c:[R,BL,W]}},
+  {n:'Branca com faixa azul', kit:{s:'hband',n:2,c:[W,BL,W]}},
+  {n:'Amarela com detalhe verde', kit:{s:'hband',n:2,c:[YE,GN,W]}},
+  {n:'Preta com detalhe dourado', kit:{s:'hband',n:2,c:[B,GD,W]}},
+  {n:'Laranja lisa', kit:{s:'solid',n:2,c:[OR,W,W]}}
+];
+
+/* ---------- camisa (SVG) ---------- */
+const SHIRT_OUT = 'M32 6 L8 18 L0 44 L18 50 L24 38 L24 94 Q50 98 76 94 L76 38 L82 50 L100 44 L92 18 L68 6 Q50 20 32 6 Z';
+let UID = 0;
+function shirt(kit, num){
+  const c = kit.c, s = kit.s, n = s === 'solid' ? 1 : kit.n;
+  const rect = (x,y,w,h,f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+  let g = '', defs = '';
+  if (s === 'solid') g = rect(0,0,100,100,c[0]);
+  else if (s === 'hstripes' || s === 'vstripes'){
+    const k = (s === 'vstripes' && n === 2) ? 7 : 6;
+    for (let i = 0; i < k; i++){
+      const col = c[i % n];
+      g += s === 'hstripes' ? rect(0, (i*100/k).toFixed(2), 100, (100/k+.5).toFixed(2), col) : rect((i*100/k).toFixed(2), 0, (100/k+.5).toFixed(2), 100, col);
+    }
+  } else if (s === 'hband'){
+    g = rect(0,0,100,100,c[0]);
+    g += n === 2 ? rect(0,36,100,24,c[1]) : rect(0,33,100,14,c[1]) + rect(0,47,100,14,c[2]);
+  } else if (s === 'dband'){
+    g = rect(0,0,100,100,c[0]);
+    const poly = (u0,u1,f) => `<polygon points="${u0},-5 ${u1},-5 ${u1+88},105 ${u0+88},105" fill="${f}"/>`;
+    g += poly(8,38,c[1]);
+    if (n === 3) g += poly(17,29,c[2]);
+  } else if (s === 'half'){
+    g = rect(0,0,50,100,c[0]) + rect(50,0,50,100,c[1]);
+    if (n === 3) g += rect(45,0,10,100,c[2]);
+  } else if (s === 'grad'){
+    const id = 'g' + (++UID);
+    defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/>${n === 3 ? `<stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/>` : `<stop offset="1" stop-color="${c[1]}"/>`}</linearGradient></defs>`;
+    g = rect(0,0,100,100,`url(#${id})`);
+  }
+  let txt = '';
+  if (num !== '' && num != null){
+    let avg = 0; for (let i = 0; i < n; i++) avg += lum(c[i]); avg /= n;
+    const light = avg > .42;
+    txt = `<text x="50" y="68" text-anchor="middle" style="font-family:var(--f-display);font-weight:700;font-size:36px" fill="${light ? '#111' : '#fff'}" stroke="${light ? '#fff' : '#000'}" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(num)}</text>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${defs}<g clip-path="url(#shirtClip)">${g}</g><path d="${SHIRT_OUT}" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2.2" stroke-linejoin="round"/>${txt}</svg>`;
+}
+
+/* ---------- campo ---------- */
+const PITCH = (() => {
+  let bands = '';
+  for (let i = 0; i < 14; i++) bands += `<rect x="0" y="${i*75}" width="680" height="75" fill="${i % 2 ? '#2A723F' : '#2F7D46'}"/>`;
+  return `<svg class="pitch" viewBox="0 0 680 1050" aria-hidden="true" focusable="false">${bands}
+  <g fill="none" stroke="rgba(255,255,255,.88)" stroke-width="3">
+    <rect x="1.5" y="1.5" width="677" height="1047"/>
+    <line x1="0" y1="525" x2="680" y2="525"/>
+    <circle cx="340" cy="525" r="91.5"/>
+    <rect x="138.4" y="1.5" width="403.2" height="165"/><rect x="138.4" y="883.5" width="403.2" height="165"/>
+    <rect x="248.4" y="1.5" width="183.2" height="55"/><rect x="248.4" y="993.5" width="183.2" height="55"/>
+    <path d="M266.9 166.5 A91.5 91.5 0 0 0 413.1 166.5"/><path d="M266.9 883.5 A91.5 91.5 0 0 1 413.1 883.5"/>
+    <path d="M10 1.5 A10 10 0 0 1 1.5 10"/><path d="M670 1.5 A10 10 0 0 0 678.5 10"/>
+    <path d="M1.5 1040 A10 10 0 0 1 10 1048.5"/><path d="M678.5 1040 A10 10 0 0 0 670 1048.5"/>
+  </g>
+  <g fill="rgba(255,255,255,.9)"><circle cx="340" cy="525" r="5"/><circle cx="340" cy="110" r="4"/><circle cx="340" cy="940" r="4"/>
+    <rect x="303.4" y="0" width="73.2" height="9"/><rect x="303.4" y="1041" width="73.2" height="9"/></g></svg>`;
+})();
+
+/* ---------- formações ---------- */
+const F = {
+  '4-4-2':   [['GOL'],['LE','ZG','ZG','LD'],['ME','VOL','VOL','MD'],['AT','AT']],
+  '4-3-3':   [['GOL'],['LE','ZG','ZG','LD'],['VOL','MC','MC'],['PE','CA','PD']],
+  '4-2-3-1': [['GOL'],['LE','ZG','ZG','LD'],['VOL','VOL'],['ME','MEI','MD'],['CA']],
+  '4-1-4-1': [['GOL'],['LE','ZG','ZG','LD'],['VOL'],['ME','MC','MC','MD'],['CA']],
+  '4-5-1':   [['GOL'],['LE','ZG','ZG','LD'],['ME','MC','MC','MC','MD'],['CA']],
+  '4-3-1-2': [['GOL'],['LE','ZG','ZG','LD'],['MC','VOL','MC'],['MEI'],['AT','AT']],
+  '3-5-2':   [['GOL'],['ZG','ZG','ZG'],['AE','MC','VOL','MC','AD'],['AT','AT']],
+  '3-4-3':   [['GOL'],['ZG','ZG','ZG'],['AE','VOL','VOL','AD'],['PE','CA','PD']],
+  '3-4-2-1': [['GOL'],['ZG','ZG','ZG'],['AE','VOL','VOL','AD'],['MEI','MEI'],['CA']],
+  '5-3-2':   [['GOL'],['AE','ZG','ZG','ZG','AD'],['MC','VOL','MC'],['AT','AT']],
+  '5-4-1':   [['GOL'],['AE','ZG','ZG','ZG','AD'],['ME','MC','MC','MD'],['CA']]
+};
+function slotPos(fm, side){
+  const lines = F[fm], L = lines.length - 1, out = [];
+  lines.forEach((roles, li) => {
+    const y = li === 0 ? 91 : (L === 1 ? 68 : 80 - (li-1) * (25/(L-1)));
+    const k = roles.length;
+    roles.forEach((r, i) => {
+      let x = k === 1 ? 50 : 14 + (i + .5) * (72 / k);
+      let yy = y;
+      if (side === 'top'){ x = 100 - x; yy = 100 - yy; }
+      out.push({x:+x.toFixed(2), y:+yy.toFixed(2), r});
+    });
+  });
+  return out;
+}
+
+/* ---------- clubes ---------- */
+const DEFAULTS = [
+  ['athletico','Athletico Paranaense',{s:'vstripes',n:2,c:[R,B,W]}],
+  ['atletico-mg','Atlético Mineiro',{s:'vstripes',n:2,c:[B,W,W]}],
+  ['bahia','Bahia',{s:'hstripes',n:3,c:[BL,R,W]}],
+  ['corinthians','Corinthians',{s:'solid',n:1,c:[W,W,W]}],
+  ['coritiba','Coritiba',{s:'hband',n:2,c:[W,DG,W]}],
+  ['cruzeiro','Cruzeiro',{s:'solid',n:1,c:[BL,W,W]}],
+  ['flamengo','Flamengo',{s:'hstripes',n:2,c:[R,B,W]}],
+  ['fluminense','Fluminense',{s:'vstripes',n:3,c:[GR,W,DG]}],
+  ['gremio','Grêmio',{s:'vstripes',n:3,c:[SK,B,W]}],
+  ['mirassol','Mirassol',{s:'hstripes',n:2,c:[YE,DG,W]}],
+  ['palmeiras','Palmeiras',{s:'solid',n:1,c:[DG,W,W]}],
+  ['bragantino','Red Bull Bragantino',{s:'dband',n:2,c:[W,R,W]}],
+  ['santos','Santos',{s:'hband',n:2,c:[W,B,W]}],
+  ['sao-paulo','São Paulo',{s:'hband',n:3,c:[W,R,B]}],
+  ['vasco','Vasco da Gama',{s:'dband',n:2,c:[B,W,W]}],
+  ['vitoria','Vitória',{s:'half',n:2,c:[R,B,W]}],
+  ['fortaleza','Fortaleza',{s:'vstripes',n:3,c:[BL,R,W]}],
+  ['juventude','Juventude',{s:'vstripes',n:2,c:[GN,W,W]}],
+  ['novorizontino','Novorizontino',{s:'hstripes',n:2,c:[YE,B,W]}],
+  ['vila-nova','Vila Nova',{s:'vstripes',n:2,c:[R,W,W]}]
+];
+const S = {
+  clubs: [], byId: {},
+  sel: {A:'flamengo', B:'corinthians'},
+  flip: false,
+  free: {A:{}, B:{}},
+  ui: {editId:null, slot:0, base:null, tone:.5, dlg:null, pick:null, confirm:null}
+};
+DEFAULTS.forEach(d => { const c = {id:d[0], name:d[1], custom:false, kit:clone(d[2]), formation:'4-3-3', lineup:Array(11).fill(null), squad:[]}; S.clubs.push(c); S.byId[c.id] = c; });
+
+const clubOf = T => S.byId[S.sel[T]];
+const sideOf = T => (T === 'A') !== S.flip ? 'bottom' : 'top';
+const GK = {azul:'#4FA8E8', amarelo:'#F6D100'};
+const gkKey = (c, T) => c.gk || (T === 'A' ? 'azul' : 'amarelo');
+const gkKit = (c, T) => { const h = GK[gkKey(c, T)]; return {s:'solid', n:1, c:[h, h, h]}; };
+const findP = (c, pid) => c.squad.find(p => p.id === pid);
+const orderedClubs = () => {
+  const cmp = (a,b) => a.name.localeCompare(b.name, 'pt-BR');
+  return S.clubs.filter(c => !c.custom).sort(cmp).concat(S.clubs.filter(c => c.custom).sort(cmp));
+};
+const editClub = () => S.byId[S.ui.editId] || clubOf('A');
+
+function cleanKit(k, fb){
+  const okS = STYLES.some(x => x[0] === k.s);
+  const c = Array.isArray(k.c) ? k.c.slice(0,3).map((h,i) => HEX.test(h) ? h : fb.c[i]) : fb.c.slice();
+  while (c.length < 3) c.push(fb.c[c.length] || W);
+  return {s: okS ? k.s : fb.s, n: (k.n === 3 ? 3 : 2), c};
+}
+function docOf(c){ return {name:c.name, custom:!!c.custom, kit:c.kit, formation:c.formation, lineup:c.lineup, squad:c.squad, gk:c.gk || null}; }
+function mergeDoc(id, d){
+  if (!d || typeof d !== 'object') return;
+  let c = S.byId[id];
+  if (!c){
+    if (!d.custom) return;
+    c = {id, name:'Clube', custom:true, kit:clone(PRESETS[0].kit), formation:'4-3-3', lineup:Array(11).fill(null), squad:[]};
+    S.clubs.push(c); S.byId[id] = c;
+  }
+  if (typeof d.name === 'string' && d.name.trim()) c.name = d.name.slice(0,40);
+  if (d.kit && typeof d.kit === 'object') c.kit = cleanKit(d.kit, c.kit);
+  if (F[d.formation]) c.formation = d.formation;
+  c.gk = (d.gk === 'azul' || d.gk === 'amarelo') ? d.gk : undefined;
+  if (Array.isArray(d.squad)) c.squad = d.squad.filter(p => p && typeof p.id === 'string').slice(0,80).map(p => ({id:String(p.id).slice(0,40), name:String(p.name||'').slice(0,28), num:String(p.num||'').replace(/\D/g,'').slice(0,2)}));
+  if (Array.isArray(d.lineup)){
+    const ids = new Set(c.squad.map(p => p.id)), seen = new Set();
+    c.lineup = Array.from({length:11}, (_, i) => { const v = d.lineup[i]; if (ids.has(v) && !seen.has(v)){ seen.add(v); return v; } return null; });
+  }
+}
+
+/* ---------- salvamento ---------- */
+let dbh = null, dbMode = 'pending', busy = false, again = false, timer = null;
+const dirty = new Set(), gone = new Set();
+const LS_CLUBS = 'prancheta.v1.clubs', LS_SEL = 'prancheta.v1.sel';
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+let localDocs = lsGet(LS_CLUBS) || {};
+function setStatus(k){
+  const m = {saving:'Salvando…', ok:'Salvo', local:'Salvo neste aparelho', error:'Não consegui salvar'};
+  byId('saveSt').textContent = m[k] || '';
+}
+function touch(c){ dirty.add(c.id); gone.delete(c.id); schedule(); }
+function schedule(){ setStatus('saving'); clearTimeout(timer); timer = setTimeout(flush, 600); }
+async function flush(){
+  if (busy){ again = true; return; }
+  busy = true;
+  const ids = [...dirty];
+  ids.forEach(id => { if (S.byId[id]) localDocs[id] = docOf(S.byId[id]); });
+  [...gone].forEach(id => { delete localDocs[id]; });
+  lsSet(LS_CLUBS, localDocs);
+  if (dbMode !== 'ok'){ busy = false; setStatus(dbMode === 'fail' ? 'error' : 'local'); return; }
+  let failed = false;
+  for (const id of ids){
+    dirty.delete(id);
+    try { if (S.byId[id]) await dbh.doc('clubs/' + id).set(docOf(S.byId[id])); }
+    catch(e){ failed = true; dirty.add(id); }
+  }
+  for (const id of [...gone]){
+    try { await dbh.doc('clubs/' + id).delete(); gone.delete(id); } catch(e){ failed = true; }
+  }
+  busy = false;
+  setStatus(failed ? 'error' : 'ok');
+  if (again && !failed){ again = false; flush(); }
+}
+function saveSel(){ lsSet(LS_SEL, {sel:S.sel, flip:S.flip}); }
+async function connectDb(){
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function'){ dbMode = 'none'; return; }
+    const d = await window.claude.use('db');
+    if (!d){ dbMode = 'none'; if (dirty.size) schedule(); return; }
+    const snap = await Promise.race([d.collection('clubs').get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    snap.docs.forEach(doc => { if (!dirty.has(doc.id)) mergeDoc(doc.id, doc.data()); });
+    dbh = d; dbMode = 'ok';
+    fixSel(); S.free = {A:{}, B:{}};
+    render(); if (!byId('ovClubs').hidden) renderSheet();
+    if (dirty.size) schedule(); else setStatus('ok');
+  } catch(e){
+    dbMode = 'fail'; setStatus('error');
+  }
+}
+function fixSel(){
+  if (!S.byId[S.sel.A]) S.sel.A = 'flamengo';
+  if (!S.byId[S.sel.B] || S.sel.B === S.sel.A) S.sel.B = orderedClubs().find(c => c.id !== S.sel.A).id;
+}
+
+/* ---------- desenho ---------- */
+function renderTop(){
+  const list = orderedClubs();
+  let h = '';
+  for (const T of ['A','B']){
+    const c = clubOf(T), other = clubOf(T === 'A' ? 'B' : 'A');
+    h += `<section class="tc" aria-label="${T === 'A' ? 'Meu time' : 'Adversário'}">
+      <button class="kitbtn" data-act="open-clubs" data-id="${esc(c.id)}" aria-label="Editar camisa e elenco de ${esc(c.name)}">${shirt(c.kit,'')}</button>
+      <div class="tcb"><div class="tag">${T === 'A' ? 'Meu time' : 'Adversário'} · ${sideOf(T) === 'bottom' ? 'embaixo' : 'em cima'}</div>
+        <div class="sel">
+          <select id="club${T}" aria-label="Clube">${list.map(x => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}${x.id === other.id ? ' disabled' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          <select id="fm${T}" aria-label="Formação">${Object.keys(F).map(k => `<option${k === c.formation ? ' selected' : ''}>${k}</option>`).join('')}</select>
+        </div></div></section>`;
+  }
+  byId('teams').innerHTML = h;
+}
+function renderField(){
+  let h = PITCH;
+  for (const T of ['A','B']){
+    const c = clubOf(T), side = sideOf(T), pos = slotPos(c.formation, side), col = c.kit.c[0];
+    h += `<div class="tlabel ${side}" style="--tc:${col}"><i></i><span>${esc(c.name)} · ${c.formation}</span></div>`;
+    pos.forEach((p, i) => {
+      const q = c.lineup[i];
+      if (q && findP(c, q) && !S.free[T][q]) return;
+      h += `<div class="slot" data-team="${T}" data-slot="${i}" style="left:${p.x}%;top:${p.y}%;--tc:${i === 0 ? GK[gkKey(c, T)] : col}" role="button" tabindex="0" aria-label="Posição ${p.r} vazia. Toque para escolher um jogador.">${p.r}</div>`; });
+    pos.forEach((p, i) => {
+      const pid = c.lineup[i], pl = pid && findP(c, pid);
+      if (!pl) return;
+      const f = S.free[T][pid], x = f ? f.x : p.x, y = f ? f.y : p.y;
+      h += `<div class="pl" data-team="${T}" data-pid="${esc(pid)}" data-slot="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%" role="button" tabindex="0" aria-label="${esc(pl.name || 'Sem nome')}, número ${esc(pl.num)}. Toque para editar.">${shirt(i === 0 ? gkKit(c, T) : c.kit, pl.num)}<span class="nm">${esc(pl.name || 'Sem nome')}</span></div>`;
+    });
+  }
+  byId('field').innerHTML = h;
+}
+function renderStrip(){
+  const order = S.flip ? ['A','B'] : ['B','A'];
+  let h = '';
+  for (const T of order){
+    const c = clubOf(T), bench = c.squad.filter(p => !c.lineup.includes(p.id));
+    let body = '';
+    if (!c.squad.length) body = `<div class="empty"><span>Elenco vazio.</span><button class="btn" data-act="open-clubs" data-id="${esc(c.id)}">Cadastrar elenco</button><button class="btn" data-act="sample" data-team="${T}">Usar elenco de exemplo</button></div>`;
+    else if (!bench.length) body = `<div class="empty">Todos os jogadores estão em campo.</div>`;
+    else body = bench.map(p => `<div class="br" data-team="${T}" data-pid="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name || 'Sem nome')}, número ${esc(p.num)}. Arraste para o campo ou toque para editar.">${shirt(c.kit, p.num)}<div class="t">${esc(p.name || 'Sem nome')}</div></div>`).join('');
+    h += `<section class="bench" data-team="${T}"><header><span class="sw" style="background:${c.kit.c[0]}"></span><b>${esc(c.name)}</b><small>Banco ${bench.length}</small></header><div class="blist">${body}</div></section>`;
+  }
+  byId('strip').innerHTML = h;
+}
+function render(){ renderTop(); renderField(); renderStrip(); }
+
+/* ---------- avisos e janelas ---------- */
+let toastT = null;
+function toast(msg){ const t = byId('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function showOv(id){ byId(id).hidden = false; }
+function closeOv(){
+  ['ovClubs','ovPlayer','ovPick'].forEach(i => { byId(i).hidden = true; });
+  S.ui.dlg = null; S.ui.pick = null; S.ui.confirm = null;
+  render();
+}
+
+function openPlayer(T, pid){
+  const c = clubOf(T), p = findP(c, pid); if (!p) return;
+  S.ui.dlg = {T, pid}; S.ui.confirm = null;
+  const starter = c.lineup.includes(pid), isGk = c.lineup[0] === pid;
+  byId('pbody').innerHTML = `<div class="pdh">${shirt(isGk ? gkKit(c, T) : c.kit, p.num)}<b>${esc(c.name)}${isGk ? ' · goleiro' : ''}</b></div>
+    <div><label for="pdName">Nome</label><input id="pdName" maxlength="28" value="${esc(p.name)}" autocomplete="off"></div>
+    <div><label for="pdNum">Número da camisa</label><input id="pdNum" inputmode="numeric" maxlength="2" value="${esc(p.num)}" autocomplete="off"></div>
+    ${isGk ? `<div><label>Camisa do goleiro</label><div class="chips" role="group" aria-label="Camisa do goleiro">${chips([['azul','Azul claro'],['amarelo','Amarelo']], gkKey(c, T), 'gk-color')}</div></div>` : ''}
+    <div class="btnrow"><button class="btn primary" data-act="pl-save">Salvar</button>${starter ? '<button class="btn" data-act="pl-bench">Mandar pro banco</button>' : ''}<button class="btn danger" data-act="pl-remove" id="plRm">Remover do elenco</button><button class="btn" data-act="close-ov">Cancelar</button></div>`;
+  showOv('ovPlayer');
+  setTimeout(() => { const i = byId('pdName'); if (i) i.focus(); }, 40);
+}
+function openPick(T, slot){
+  const c = clubOf(T), role = slotPos(c.formation, sideOf(T))[slot].r;
+  const bench = c.squad.filter(p => !c.lineup.includes(p.id));
+  S.ui.pick = {T, slot};
+  byId('pkT').textContent = 'Escolher jogador · ' + role;
+  byId('plist').innerHTML = bench.length
+    ? bench.map(p => `<button class="pk" data-act="pick" data-pid="${esc(p.id)}">${shirt(slot === 0 ? gkKit(c, T) : c.kit, p.num)}<span>${esc(p.name || 'Sem nome')}</span></button>`).join('')
+    : `<div class="empty">Não há jogadores no banco de ${esc(c.name)}. Cadastre o elenco em Clubes.</div>`;
+  showOv('ovPick');
+}
+
+/* ---------- clubes e elencos ---------- */
+function openClubs(id){
+  S.ui.editId = (id && S.byId[id]) ? id : clubOf('A').id;
+  S.ui.slot = 0; S.ui.base = null; S.ui.confirm = null;
+  renderSheet(); showOv('ovClubs');
+}
+function renderSheet(){ renderClubList(); renderEditor(); }
+function renderClubList(){
+  byId('cl').innerHTML = orderedClubs().map(c => `<button class="ci${c.id === S.ui.editId ? ' on' : ''}" id="ci-${esc(c.id)}" data-act="ci" data-id="${esc(c.id)}"><span class="ic">${shirt(c.kit,'')}</span><span class="cn">${esc(c.name)}</span><small>${c.squad.length}</small></button>`).join('')
+    + '<button class="btn" data-act="new-club">Criar clube</button>';
+}
+const chips = (arr, cur, act) => arr.map(([v, l]) => `<button class="chip" aria-pressed="${String(v) === String(cur)}" data-act="${act}" data-v="${v}">${l}</button>`).join('');
+function toneGrad(i){
+  if (i === 0 || i === 1) return 'linear-gradient(90deg,#000,#fff)';
+  return `linear-gradient(90deg,#000,${PALETTE[i].h} 50%,#fff)`;
+}
+function toneColor(i, t){
+  const b = hexRgb(PALETTE[i].h), blk = [0,0,0], wht = [255,255,255];
+  if (i === 0 || i === 1) return rgbHex(mix(blk, wht, t));
+  return rgbHex(t < .5 ? mix(blk, b, t / .5) : mix(b, wht, (t - .5) / .5));
+}
+function renderEditor(){
+  const c = editClub(), k = c.kit, ce = byId('ce'), st = ce.scrollTop;
+  const ns = k.s === 'solid' ? 1 : k.n;
+  if (S.ui.slot >= ns) S.ui.slot = 0;
+  let slots = '';
+  for (let i = 0; i < ns; i++) slots += `<button class="cs" id="cs${i}" aria-pressed="${i === S.ui.slot}" data-act="kit-slot" data-v="${i}"><span class="sw" style="background:${k.c[i]}"></span>Cor ${i + 1}</button>`;
+  const pal = PALETTE.map((p, i) => `<button class="pw${S.ui.base === i ? ' on' : ''}" style="background:${p.h}" data-act="kit-base" data-v="${i}" aria-label="${p.n}" title="${p.n}"></button>`).join('');
+  const tone = S.ui.base == null
+    ? `<p class="hint">Toque numa cor para ver os tons, do mais escuro ao mais claro.</p>`
+    : `<div><label>Tons de ${PALETTE[S.ui.base].n}</label><div class="tone" id="tone" style="background:${toneGrad(S.ui.base)}" role="slider" aria-label="Tom da cor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(S.ui.tone * 100)}"><i style="left:${(S.ui.tone * 100).toFixed(1)}%"></i></div></div>`;
+  const pre = PRESETS.map((p, i) => `<button class="chip" data-act="kit-preset" data-v="${i}"><span class="mini">${shirt(p.kit,'')}</span>${esc(p.n)}</button>`).join('');
+  const rows = c.squad.map(p => `<div class="pr"><input class="pn" id="pn-${esc(p.id)}" data-pid="${esc(p.id)}" inputmode="numeric" maxlength="2" aria-label="Número" value="${esc(p.num)}" autocomplete="off"><input class="pm" id="pm-${esc(p.id)}" data-pid="${esc(p.id)}" maxlength="28" aria-label="Nome" value="${esc(p.name)}" autocomplete="off"><button class="btn ic" data-act="del-player" data-pid="${esc(p.id)}" aria-label="Remover ${esc(p.name || 'jogador')}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`).join('');
+  const delBtn = c.custom ? `<button class="btn danger" data-act="del-club">${S.ui.confirm === 'club' ? 'Confirmar exclusão' : 'Excluir clube'}</button>` : '';
+  ce.innerHTML = `
+    <div class="sec"><div><label for="cName">Nome do clube</label><input id="cName" maxlength="40" value="${esc(c.name)}" autocomplete="off"></div>${delBtn}</div>
+    <div class="sec"><h3>Camisa</h3>
+      <div class="kit"><div class="kprev" id="kitPrev">${shirt(k, '10')}</div>
+        <div class="kctl">
+          <div class="chips" role="group" aria-label="Estilo">${chips(STYLES, k.s, 'kit-style')}</div>
+          ${k.s === 'solid' ? '' : `<div class="chips" role="group" aria-label="Quantidade de cores">${chips([[2,'2 cores'],[3,'3 cores']], k.n, 'kit-n')}</div>`}
+          <div class="chips" role="group" aria-label="Cor a editar">${slots}</div>
+        </div></div>
+      <div class="pal" role="group" aria-label="Paleta de cores">${pal}</div>
+      ${tone}
+      <div><label>Modelos prontos</label><div class="chips">${pre}</div></div>
+    </div>
+    <div class="sec">
+      <div class="rowh"><h3>Elenco (${c.squad.length})</h3>
+        <button class="btn" data-act="add-player">Adicionar jogador</button>
+        <button class="btn" data-act="paste-toggle">Colar lista</button>
+        <button class="btn" data-act="sort-squad">Ordenar por número</button></div>
+      <div class="sec" id="pasteBox" hidden><label for="pasteTxt">Um jogador por linha, com número e nome</label><textarea id="pasteTxt" placeholder="1 Nome do goleiro&#10;10 Nome do camisa 10"></textarea><div class="btnrow"><button class="btn primary" data-act="paste-add">Adicionar à lista</button></div></div>
+      <div class="squad">${rows || '<p class="hint">Nenhum jogador cadastrado ainda.</p>'}</div>
+    </div>`;
+  ce.scrollTop = st;
+}
+function refreshKitBits(){
+  const c = editClub(), prev = byId('kitPrev');
+  if (prev) prev.innerHTML = shirt(c.kit, '10');
+  for (let i = 0; i < 3; i++){ const sw = document.querySelector('#cs' + i + ' .sw'); if (sw) sw.style.background = c.kit.c[i]; }
+  const ic = document.querySelector('#ci-' + CSS.escape(c.id) + ' .ic'); if (ic) ic.innerHTML = shirt(c.kit, '');
+}
+function kitChanged(){ const c = editClub(); touch(c); renderEditor(); renderClubList(); render(); }
+
+/* ---------- elenco: operações ---------- */
+function cleanFree(pid){ delete S.free.A[pid]; delete S.free.B[pid]; }
+function removePlayer(c, pid){
+  c.squad = c.squad.filter(p => p.id !== pid);
+  c.lineup = c.lineup.map(v => v === pid ? null : v);
+  cleanFree(pid);
+}
+function nextNum(c){ const used = new Set(c.squad.map(p => p.num)); for (let n = 1; n < 100; n++) if (!used.has(String(n))) return String(n); return ''; }
+function addPlayer(c, name, num){ const p = {id:rid('p'), name:name.slice(0,28), num:(num == null ? nextNum(c) : num)}; c.squad.push(p); return p; }
+function parseLine(line, c){
+  const s = line.trim(); if (!s) return null;
+  let m = s.match(/^(\d{1,2})\s*[-–.)]?\s*(.+)$/);
+  if (m) return {num:m[1], name:m[2].trim()};
+  m = s.match(/^(.+?)\s*[-–,;]?\s*(\d{1,2})$/);
+  if (m) return {num:m[2], name:m[1].trim()};
+  return {num:nextNum(c), name:s};
+}
+function fillSample(T){
+  const c = clubOf(T);
+  if (c.squad.length) return;
+  for (let n = 1; n <= 23; n++) c.squad.push({id:rid('p'), name:'Jogador ' + n, num:String(n)});
+  touch(c); render();
+  toast('Elenco de exemplo criado. Edite em Clubes.');
+}
+
+/* ---------- arrastar e soltar ---------- */
+let press = null, ghost = null;
+const OFF = 46;
+function startDrag(){
+  const c = clubOf(press.team), p = findP(c, press.pid); if (!p){ press = null; return; }
+  press.drag = true;
+  const fw = byId('field').getBoundingClientRect().width;
+  ghost = document.createElement('div'); ghost.className = 'ghost';
+  ghost.style.width = ghost.style.height = (fw * .095) + 'px';
+  ghost.innerHTML = shirt(press.from === 'field' && c.lineup[0] === press.pid ? gkKit(c, press.team) : c.kit, p.num);
+  document.body.appendChild(ghost);
+  press.t.classList.add('lift');
+}
+function moveGhost(x, y){
+  const oy = y - (press.touch ? OFF : 0);
+  ghost.style.left = x + 'px'; ghost.style.top = oy + 'px';
+  const el = document.elementFromPoint(x, oy), b = el && el.closest ? el.closest('.bench') : null;
+  const ok = b && b.dataset.team === press.team && press.from === 'field' ? b : null;
+  if (ok !== press.over){ if (press.over) press.over.classList.remove('drop'); if (ok) ok.classList.add('drop'); press.over = ok; }
+}
+function endPress(){
+  if (ghost){ ghost.remove(); ghost = null; }
+  if (press){ press.t.classList.remove('lift'); if (press.over) press.over.classList.remove('drop'); }
+  press = null;
+}
+function assign(c, T, slot, pid){
+  const cur = c.lineup[slot], from = c.lineup.indexOf(pid);
+  c.lineup[slot] = pid;
+  if (from >= 0) c.lineup[from] = cur;
+  delete S.free[T][pid]; if (cur) delete S.free[T][cur];
+}
+function dropPlayer(p, x, y){
+  const T = p.team, c = clubOf(T);
+  const el = document.elementFromPoint(x, y), bench = el && el.closest ? el.closest('.bench') : null;
+  if (bench){
+    if (bench.dataset.team !== T){ toast('Esse jogador é do outro time.'); return; }
+    if (p.from === 'field'){ const i = c.lineup.indexOf(p.pid); if (i >= 0){ c.lineup[i] = null; delete S.free[T][p.pid]; touch(c); render(); } }
+    return;
+  }
+  const r = byId('field').getBoundingClientRect();
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+  const fx = (x - r.left) / r.width * 100, fy = (y - r.top) / r.height * 100;
+  const pos = slotPos(c.formation, sideOf(T));
+  let best = -1, bd = 1e9, bestEmpty = -1, bed = 1e9;
+  pos.forEach((s, i) => {
+    const d = Math.hypot((s.x - fx) * r.width / 100, (s.y - fy) * r.height / 100);
+    if (d < bd){ bd = d; best = i; }
+    if (!c.lineup[i] && d < bed){ bed = d; bestEmpty = i; }
+  });
+  const near = bd < r.width * .075;
+  if (p.from === 'field'){
+    const own = c.lineup.indexOf(p.pid);
+    if (near && best === own){ delete S.free[T][p.pid]; }
+    else if (near){ assign(c, T, best, p.pid); touch(c); }
+    else S.free[T][p.pid] = {x:clamp(fx, 3, 97), y:clamp(fy, 3, 97)};
+  } else {
+    if (near) assign(c, T, best, p.pid);
+    else if (bestEmpty >= 0){ assign(c, T, bestEmpty, p.pid); S.free[T][p.pid] = {x:clamp(fx, 3, 97), y:clamp(fy, 3, 97)}; }
+    else { toast('Time completo. Solte sobre um titular para trocar.'); return; }
+    touch(c);
+  }
+  render();
+}
+
+document.addEventListener('pointerdown', e => {
+  if (press) return;
+  const t = e.target.closest ? e.target.closest('.pl,.br') : null; if (!t) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  press = {id:e.pointerId, x:e.clientX, y:e.clientY, t, team:t.dataset.team, pid:t.dataset.pid, from:t.classList.contains('pl') ? 'field' : 'bench', touch:e.pointerType !== 'mouse', drag:false, over:null};
+});
+document.addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  if (!press.drag){
+    if (Math.hypot(dx, dy) < 9) return;
+    if (press.touch && press.from === 'bench' && Math.abs(dy) > Math.abs(dx)) return;
+    startDrag(); if (!press) return;
+  }
+  moveGhost(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const p = press, wasDrag = p.drag;
+  endPress();
+  if (!wasDrag){ openPlayer(p.team, p.pid); return; }
+  dropPlayer(p, e.clientX, e.clientY - (p.touch ? OFF : 0));
+});
+document.addEventListener('pointercancel', e => { if (press && e.pointerId === press.id) endPress(); });
+
+/* seletor de tons */
+let tonePress = null;
+function applyTone(e, el){
+  const r = el.getBoundingClientRect(), t = clamp((e.clientX - r.left) / r.width, 0, 1);
+  const c = editClub(); c.kit.c[S.ui.slot] = toneColor(S.ui.base, t); S.ui.tone = t;
+  el.firstElementChild.style.left = (t * 100) + '%';
+  refreshKitBits(); touch(c);
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest ? e.target.closest('#tone') : null; if (!el) return;
+  tonePress = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch(_){}
+  applyTone(e, el);
+});
+document.addEventListener('pointermove', e => { if (tonePress === e.pointerId){ const el = byId('tone'); if (el) applyTone(e, el); } });
+function toneEnd(e){ if (tonePress === e.pointerId){ tonePress = null; render(); renderClubList(); } }
+document.addEventListener('pointerup', toneEnd);
+document.addEventListener('pointercancel', toneEnd);
+
+/* ---------- ações ---------- */
+const ACT = {
+  'open-clubs': b => openClubs(b.dataset.id),
+  'close-ov': () => closeOv(),
+  'flip': () => {
+    S.flip = !S.flip;
+    ['A','B'].forEach(T => { Object.values(S.free[T]).forEach(f => { f.x = 100 - f.x; f.y = 100 - f.y; }); });
+    saveSel(); render();
+  },
+  'reset': () => { S.free = {A:{}, B:{}}; render(); toast('Jogadores de volta à formação.'); },
+  'sample': b => fillSample(b.dataset.team),
+  'ci': b => { S.ui.editId = b.dataset.id; S.ui.slot = 0; S.ui.base = null; S.ui.confirm = null; renderSheet(); },
+  'new-club': () => {
+    const id = rid('c_'), c = {id, name:'Novo clube', custom:true, kit:clone(PRESETS[0].kit), formation:'4-3-3', lineup:Array(11).fill(null), squad:[]};
+    S.clubs.push(c); S.byId[id] = c; S.ui.editId = id; S.ui.slot = 0; S.ui.base = null;
+    touch(c); renderSheet(); render();
+    const i = byId('cName'); if (i){ i.focus(); i.select(); }
+  },
+  'del-club': () => {
+    const c = editClub(); if (!c.custom) return;
+    if (S.ui.confirm !== 'club'){ S.ui.confirm = 'club'; renderEditor(); return; }
+    S.clubs = S.clubs.filter(x => x.id !== c.id); delete S.byId[c.id]; dirty.delete(c.id); gone.add(c.id);
+    ['A','B'].forEach(T => { if (S.sel[T] === c.id) S.sel[T] = null; });
+    if (!S.sel.A) S.sel.A = 'flamengo'; if (!S.sel.B) S.sel.B = 'corinthians';
+    fixSel(); saveSel(); S.free = {A:{}, B:{}}; S.ui.editId = S.sel.A; S.ui.confirm = null;
+    schedule(); renderSheet(); render();
+  },
+  'kit-style': b => { editClub().kit.s = b.dataset.v; kitChanged(); },
+  'kit-n': b => { editClub().kit.n = +b.dataset.v; kitChanged(); },
+  'kit-slot': b => { S.ui.slot = +b.dataset.v; renderEditor(); },
+  'kit-base': b => {
+    const i = +b.dataset.v, c = editClub();
+    S.ui.base = i; S.ui.tone = i === 0 ? 1 : (i === 1 ? 0 : .5);
+    c.kit.c[S.ui.slot] = PALETTE[i].h; kitChanged();
+  },
+  'kit-preset': b => { const c = editClub(); c.kit = clone(PRESETS[+b.dataset.v].kit); S.ui.base = null; S.ui.slot = 0; kitChanged(); },
+  'add-player': () => {
+    const c = editClub(), p = addPlayer(c, ''); touch(c); renderEditor(); renderClubList(); render();
+    const i = byId('pm-' + p.id); if (i){ i.scrollIntoView({block:'center'}); i.focus(); }
+  },
+  'del-player': b => { const c = editClub(); removePlayer(c, b.dataset.pid); touch(c); renderEditor(); renderClubList(); render(); },
+  'sort-squad': () => { const c = editClub(); c.squad.sort((a, b) => (a.num === '' ? 999 : +a.num) - (b.num === '' ? 999 : +b.num)); touch(c); renderEditor(); render(); },
+  'paste-toggle': () => { const bx = byId('pasteBox'); bx.hidden = !bx.hidden; if (!bx.hidden) byId('pasteTxt').focus(); },
+  'paste-add': () => {
+    const c = editClub(), txt = byId('pasteTxt').value; let n = 0;
+    txt.split(/\r?\n/).forEach(l => { const r = parseLine(l, c); if (r && r.name){ addPlayer(c, r.name, r.num); n++; } });
+    if (!n){ toast('Nenhuma linha reconhecida.'); return; }
+    touch(c); renderEditor(); renderClubList(); render(); toast(n + (n === 1 ? ' jogador adicionado.' : ' jogadores adicionados.'));
+  },
+  'pl-save': () => {
+    const d = S.ui.dlg; if (!d) return;
+    const c = clubOf(d.T), p = findP(c, d.pid); if (!p) return;
+    p.name = byId('pdName').value.slice(0, 28).trim(); p.num = byId('pdNum').value.replace(/\D/g, '').slice(0, 2);
+    touch(c); closeOv();
+  },
+  'gk-color': b => {
+    const d = S.ui.dlg; if (!d) return;
+    const c = clubOf(d.T), p = findP(c, d.pid); if (!p) return;
+    p.name = byId('pdName').value.slice(0, 28).trim(); p.num = byId('pdNum').value.replace(/\D/g, '').slice(0, 2);
+    c.gk = b.dataset.v; touch(c); openPlayer(d.T, d.pid); render();
+  },
+  'pl-bench': () => {
+    const d = S.ui.dlg; if (!d) return;
+    const c = clubOf(d.T), i = c.lineup.indexOf(d.pid);
+    if (i >= 0){ c.lineup[i] = null; delete S.free[d.T][d.pid]; touch(c); }
+    closeOv();
+  },
+  'pl-remove': b => {
+    const d = S.ui.dlg; if (!d) return;
+    if (S.ui.confirm !== 'pl'){ S.ui.confirm = 'pl'; b.textContent = 'Confirmar remoção'; return; }
+    const c = clubOf(d.T); removePlayer(c, d.pid); touch(c); closeOv();
+  },
+  'pick': b => {
+    const k = S.ui.pick; if (!k) return;
+    const c = clubOf(k.T); assign(c, k.T, k.slot, b.dataset.pid); touch(c); closeOv();
+  }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (b && ACT[b.dataset.act]){ ACT[b.dataset.act](b, e); return; }
+  const s = e.target.closest ? e.target.closest('.slot') : null;
+  if (s) openPick(s.dataset.team, +s.dataset.slot);
+  if (e.target.classList && e.target.classList.contains('ov')) closeOv();
+});
+document.addEventListener('change', e => {
+  const t = e.target, m = /^(club|fm)([AB])$/.exec(t.id || ''); if (!m) return;
+  const T = m[2];
+  if (m[1] === 'club'){ S.sel[T] = t.value; S.free[T] = {}; saveSel(); }
+  else { const c = clubOf(T); c.formation = t.value; S.free[T] = {}; touch(c); }
+  render();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.classList && (t.classList.contains('pn') || t.classList.contains('pm'))){
+    const c = editClub(), p = findP(c, t.dataset.pid); if (!p) return;
+    if (t.classList.contains('pn')){ const v = t.value.replace(/\D/g, '').slice(0, 2); if (v !== t.value) t.value = v; p.num = v; }
+    else p.name = t.value.slice(0, 28);
+    touch(c); render();
+  } else if (t.id === 'cName'){
+    const c = editClub(); c.name = t.value.slice(0, 40) || 'Clube'; touch(c); renderClubList(); render();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ if (!byId('ovClubs').hidden || !byId('ovPlayer').hidden || !byId('ovPick').hidden) closeOv(); return; }
+  if (e.key === 'Enter' && e.target.id && (e.target.id === 'pdName' || e.target.id === 'pdNum')){ ACT['pl-save'](); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList){
+    const t = e.target;
+    if (t.classList.contains('pl') || t.classList.contains('br')){ e.preventDefault(); openPlayer(t.dataset.team, t.dataset.pid); }
+    else if (t.classList.contains('slot')){ e.preventDefault(); openPick(t.dataset.team, +t.dataset.slot); }
+  }
+});
+
+/* ---------- início ---------- */
+Object.keys(localDocs).forEach(id => mergeDoc(id, localDocs[id]));
+const ls = lsGet(LS_SEL);
+if (ls && ls.sel){ if (S.byId[ls.sel.A]) S.sel.A = ls.sel.A; if (S.byId[ls.sel.B]) S.sel.B = ls.sel.B; S.flip = !!ls.flip; }
+fixSel();
+render();
+connectDb();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>
