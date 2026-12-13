@@ -78,7 +78,8 @@ select{min-height:44px;min-width:0;max-width:100%;border-radius:8px;border:1px s
 .tlabel.bottom{bottom:1.2cqw}.tlabel.top{top:1.2cqw}
 .tlabel i{flex:none;width:2.4cqw;height:2.4cqw;border-radius:50%;background:var(--tc);border:1px solid rgba(255,255,255,.75)}
 .tlabel span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lift{opacity:.3}
+.pl.lift{opacity:0}
+.br.lift{opacity:.3}
 .strip{width:clamp(130px,22%,176px);flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
 .bench{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .bench.drop{outline:3px solid var(--accent);outline-offset:-3px}
@@ -94,6 +95,19 @@ select{min-height:44px;min-width:0;max-width:100%;border-radius:8px;border:1px s
 .empty .btn{min-height:40px;font-size:13px;padding:0 10px}
 .ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:1000;transform:translate(-50%,-50%)}
 .ghost svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+
+/* Tela inicial */
+.home{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow-y:auto}
+.hwrap{width:min(100%,560px);display:flex;flex-direction:column;align-items:stretch;gap:16px;padding-block:12px}
+.hmark{width:96px;height:96px;border-radius:22px;align-self:center;box-shadow:0 0 0 3px var(--line)}
+.htitle{margin:0;text-align:center;font:700 44px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;text-wrap:balance}
+.hsub{margin:0;text-align:center;color:var(--muted);font-size:16px;text-wrap:balance}
+.hmatch{display:grid;gap:8px}
+.hstart{min-height:64px;border-radius:14px;font:700 22px var(--f-display);letter-spacing:.05em;text-transform:uppercase}
+.hrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hrow .btn{min-height:56px;font-size:16px}
+.hfoot{margin:0;text-align:center;color:var(--muted);font-size:12px}
+.no-names .pl .nm{display:none}
 
 /* Janelas */
 .ov{position:fixed;inset:0;z-index:50;background:rgba(6,14,9,.62);display:grid;place-items:center;
@@ -158,11 +172,33 @@ textarea{min-height:110px;resize:vertical}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="shirtClip"><path d="M32 6 L8 18 L0 44 L18 50 L24 38 L24 94 Q50 98 76 94 L76 38 L82 50 L100 44 L92 18 L68 6 Q50 20 32 6 Z"/></clipPath></defs></svg>
 
+<section class="home" id="home" aria-label="Início">
+  <div class="hwrap">
+    <svg class="hmark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+      <rect width="512" height="512" fill="#1F5C33"/>
+      <g fill="#256B3C"><rect y="0" width="512" height="64"/><rect y="128" width="512" height="64"/><rect y="256" width="512" height="64"/><rect y="384" width="512" height="64"/></g>
+      <g fill="none" stroke="#FFFFFF" stroke-opacity=".92" stroke-width="7"><rect x="96" y="80" width="320" height="352"/><line x1="96" y1="256" x2="416" y2="256"/><circle cx="256" cy="256" r="54"/><rect x="178" y="80" width="156" height="52"/><rect x="178" y="380" width="156" height="52"/></g>
+      <g fill="#F2B01E" stroke="#10241A" stroke-width="5"><circle cx="176" cy="332" r="19"/><circle cx="256" cy="344" r="19"/><circle cx="336" cy="332" r="19"/></g>
+      <g fill="#FFFFFF" stroke="#10241A" stroke-width="5"><circle cx="176" cy="180" r="19"/><circle cx="256" cy="168" r="19"/><circle cx="336" cy="180" r="19"/></g>
+    </svg>
+    <h1 class="htitle">Prancheta tática</h1>
+    <p class="hsub">Monte a formação do seu time e do adversário e analise o jogo no campo.</p>
+    <div class="hmatch" id="hmatch"></div>
+    <button class="btn primary hstart" data-act="start">Iniciar análise</button>
+    <div class="hrow">
+      <button class="btn" data-act="open-clubs">Times e elencos</button>
+      <button class="btn" data-act="open-settings">Configurações</button>
+    </div>
+    <p class="hfoot" id="hfoot"></p>
+  </div>
+</section>
+
 <header class="top">
   <div class="bar">
     <h1>Prancheta tática</h1>
     <span class="st" id="saveSt" role="status"></span>
-    <button class="btn" data-act="open-clubs">Clubes</button>
+    <button class="btn" data-act="go-home">Início</button>
+    <button class="btn" data-act="open-clubs">Times</button>
     <button class="btn" data-act="flip">Inverter lados</button>
     <button class="btn" data-act="reset">Voltar à formação</button>
   </div>
@@ -190,6 +226,12 @@ textarea{min-height:110px;resize:vertical}
   <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="pkT">
     <header class="sh"><h2 id="pkT">Escolher jogador</h2><button class="btn" data-act="close-ov">Fechar</button></header>
     <div class="plist" id="plist"></div>
+  </section>
+</div>
+<div class="ov" id="ovSet" hidden>
+  <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="setT">
+    <header class="sh"><h2 id="setT">Configurações</h2><button class="btn primary" data-act="close-ov">Pronto</button></header>
+    <div class="pbody" id="setBody"></div>
   </section>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -391,7 +433,8 @@ function mergeDoc(id, d){
 /* ---------- salvamento ---------- */
 let dbh = null, dbMode = 'pending', busy = false, again = false, timer = null;
 const dirty = new Set(), gone = new Set();
-const LS_CLUBS = 'prancheta.v1.clubs', LS_SEL = 'prancheta.v1.sel';
+const LS_CLUBS = 'prancheta.v1.clubs', LS_SEL = 'prancheta.v1.sel', LS_SET = 'prancheta.v1.settings';
+const APP_VERSION = '5';
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 let localDocs = lsGet(LS_CLUBS) || {};
@@ -444,20 +487,25 @@ function fixSel(){
 }
 
 /* ---------- desenho ---------- */
-function renderTop(){
+function teamCards(p){
   const list = orderedClubs();
   let h = '';
   for (const T of ['A','B']){
     const c = clubOf(T), other = clubOf(T === 'A' ? 'B' : 'A');
     h += `<section class="tc" aria-label="${T === 'A' ? 'Meu time' : 'Adversário'}">
       <button class="kitbtn" data-act="open-clubs" data-id="${esc(c.id)}" aria-label="Editar camisa e elenco de ${esc(c.name)}">${shirt(c.kit,'')}</button>
-      <div class="tcb"><div class="tag">${T === 'A' ? 'Meu time' : 'Adversário'} · ${sideOf(T) === 'bottom' ? 'embaixo' : 'em cima'}</div>
+      <div class="tcb"><div class="tag">${T === 'A' ? 'Meu time' : 'Adversário'}${p ? '' : ' · ' + (sideOf(T) === 'bottom' ? 'embaixo' : 'em cima')}</div>
         <div class="sel">
-          <select id="club${T}" aria-label="Clube">${list.map(x => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}${x.id === other.id ? ' disabled' : ''}>${esc(x.name)}</option>`).join('')}</select>
-          <select id="fm${T}" aria-label="Formação">${Object.keys(F).map(k => `<option${k === c.formation ? ' selected' : ''}>${k}</option>`).join('')}</select>
+          <select id="${p}club${T}" aria-label="Clube">${list.map(x => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}${x.id === other.id ? ' disabled' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          <select id="${p}fm${T}" aria-label="Formação">${Object.keys(F).map(k => `<option${k === c.formation ? ' selected' : ''}>${k}</option>`).join('')}</select>
         </div></div></section>`;
   }
-  byId('teams').innerHTML = h;
+  return h;
+}
+function renderTop(){ byId('teams').innerHTML = teamCards(''); }
+function renderHome(){
+  byId('hmatch').innerHTML = teamCards('h');
+  byId('hfoot').textContent = 'Versão ' + APP_VERSION + '. Elencos e escalações ficam salvos neste aparelho.';
 }
 function renderField(){
   let h = PITCH;
@@ -466,7 +514,7 @@ function renderField(){
     h += `<div class="tlabel ${side}" style="--tc:${col}"><i></i><span>${esc(c.name)} · ${c.formation}</span></div>`;
     pos.forEach((p, i) => {
       const q = c.lineup[i];
-      if (q && findP(c, q) && !S.free[T][q]) return;
+      if (q && findP(c, q)) return;
       h += `<div class="slot" data-team="${T}" data-slot="${i}" style="left:${p.x}%;top:${p.y}%;--tc:${i === 0 ? GK[gkKey(c, T)] : col}" role="button" tabindex="0" aria-label="Posição ${p.r} vazia. Toque para escolher um jogador.">${p.r}</div>`; });
     pos.forEach((p, i) => {
       const pid = c.lineup[i], pl = pid && findP(c, pid);
@@ -490,14 +538,14 @@ function renderStrip(){
   }
   byId('strip').innerHTML = h;
 }
-function render(){ renderTop(); renderField(); renderStrip(); }
+function render(){ renderTop(); renderField(); renderStrip(); if (!byId('home').hidden) renderHome(); }
 
 /* ---------- avisos e janelas ---------- */
 let toastT = null;
 function toast(msg){ const t = byId('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
 function showOv(id){ byId(id).hidden = false; }
 function closeOv(){
-  ['ovClubs','ovPlayer','ovPick'].forEach(i => { byId(i).hidden = true; });
+  ['ovClubs','ovPlayer','ovPick','ovSet'].forEach(i => { byId(i).hidden = true; });
   S.ui.dlg = null; S.ui.pick = null; S.ui.confirm = null;
   render();
 }
@@ -606,6 +654,10 @@ function parseLine(line, c){
   m = s.match(/^(.+?)\s*[-–,;]?\s*(\d{1,2})$/);
   if (m) return {num:m[2], name:m[1].trim()};
   return {num:nextNum(c), name:s};
+}
+/* Separa a lista colada em linhas, mesmo quando o aparelho troca as quebras de linha por espaços. */
+function splitLines(txt){
+  return String(txt).split(/[\r\n\u2028\u2029\u0085]+/).flatMap(l => l.trim().split(/\s+(?=\d{1,2}\s+[^\d\s])/)).filter(Boolean);
 }
 function fillSample(T){
   const c = clubOf(T);
@@ -732,6 +784,21 @@ const ACT = {
     saveSel(); render();
   },
   'reset': () => { S.free = {A:{}, B:{}}; render(); toast('Jogadores de volta à formação.'); },
+  'start': () => showScreen('board'),
+  'go-home': () => showScreen('home'),
+  'open-settings': () => { S.ui.confirm = null; renderSettings(); showOv('ovSet'); },
+  'set-theme': b => { S.set.theme = b.dataset.v; saveSet(); applySettings(); renderSettings(); },
+  'set-names': b => { S.set.names = b.dataset.v === '1'; saveSet(); applySettings(); renderSettings(); },
+  'clear-lineups': () => {
+    if (S.ui.confirm !== 'clr'){ S.ui.confirm = 'clr'; renderSettings(); return; }
+    S.clubs.forEach(c => { if (c.lineup.some(Boolean)){ c.lineup = Array(11).fill(null); touch(c); } });
+    S.free = {A:{}, B:{}}; S.ui.confirm = null; renderSettings(); render(); toast('Escalações limpas.');
+  },
+  'restore-squads': () => {
+    if (S.ui.confirm !== 'rst'){ S.ui.confirm = 'rst'; renderSettings(); return; }
+    Object.keys(SEED).forEach(id => { const c = S.byId[id]; if (c){ c.squad = seedSquad(id, SEED[id]); c.lineup = Array(11).fill(null); touch(c); } });
+    S.free = {A:{}, B:{}}; S.ui.confirm = null; renderSettings(); render(); toast('Elencos originais restaurados.');
+  },
   'sample': b => fillSample(b.dataset.team),
   'ci': b => { S.ui.editId = b.dataset.id; S.ui.slot = 0; S.ui.base = null; S.ui.confirm = null; renderSheet(); },
   'new-club': () => {
@@ -767,7 +834,7 @@ const ACT = {
   'paste-toggle': () => { const bx = byId('pasteBox'); bx.hidden = !bx.hidden; if (!bx.hidden) byId('pasteTxt').focus(); },
   'paste-add': () => {
     const c = editClub(), txt = byId('pasteTxt').value; let n = 0;
-    txt.split(/\r?\n/).forEach(l => { const r = parseLine(l, c); if (r && r.name){ addPlayer(c, r.name, r.num); n++; } });
+    splitLines(txt).forEach(l => { const r = parseLine(l, c); if (r && r.name){ addPlayer(c, r.name, r.num); n++; } });
     if (!n){ toast('Nenhuma linha reconhecida.'); return; }
     touch(c); renderEditor(); renderClubList(); render(); toast(n + (n === 1 ? ' jogador adicionado.' : ' jogadores adicionados.'));
   },
@@ -807,7 +874,7 @@ document.addEventListener('click', e => {
   if (e.target.classList && e.target.classList.contains('ov')) closeOv();
 });
 document.addEventListener('change', e => {
-  const t = e.target, m = /^(club|fm)([AB])$/.exec(t.id || ''); if (!m) return;
+  const t = e.target, m = /^h?(club|fm)([AB])$/.exec(t.id || ''); if (!m) return;
   const T = m[2];
   if (m[1] === 'club'){ S.sel[T] = t.value; S.free[T] = {}; saveSel(); }
   else { const c = clubOf(T); c.formation = t.value; S.free[T] = {}; touch(c); }
@@ -825,7 +892,7 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape'){ if (!byId('ovClubs').hidden || !byId('ovPlayer').hidden || !byId('ovPick').hidden) closeOv(); return; }
+  if (e.key === 'Escape'){ if (!byId('ovClubs').hidden || !byId('ovPlayer').hidden || !byId('ovPick').hidden || !byId('ovSet').hidden) closeOv(); return; }
   if (e.key === 'Enter' && e.target.id && (e.target.id === 'pdName' || e.target.id === 'pdNum')){ ACT['pl-save'](); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList){
     const t = e.target;
@@ -834,12 +901,74 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ---------- telas e configurações ---------- */
+function showScreen(name){
+  const home = name === 'home';
+  byId('home').hidden = !home;
+  document.querySelector('header.top').hidden = home;
+  document.querySelector('main.stage').hidden = home;
+  render();
+}
+function applySettings(){
+  const r = document.documentElement;
+  if (S.set.theme === 'light' || S.set.theme === 'dark') r.setAttribute('data-theme', S.set.theme); else r.removeAttribute('data-theme');
+  document.body.classList.toggle('no-names', !S.set.names);
+}
+function saveSet(){ lsSet(LS_SET, S.set); }
+function renderSettings(){
+  const t = S.set, cf = S.ui.confirm;
+  byId('setBody').innerHTML = `
+    <div class="sec"><label>Tema</label><div class="chips" role="group" aria-label="Tema">${chips([['auto','Automático'],['light','Claro'],['dark','Escuro']], t.theme, 'set-theme')}</div></div>
+    <div class="sec"><label>Nome embaixo da camisa, no campo</label><div class="chips" role="group" aria-label="Nome nas camisas">${chips([['1','Mostrar'],['0','Ocultar']], t.names ? '1' : '0', 'set-names')}</div></div>
+    <div class="sec"><label>Dados</label>
+      <button class="btn${cf === 'clr' ? ' danger' : ''}" data-act="clear-lineups">${cf === 'clr' ? 'Confirmar: limpar escalações' : 'Limpar escalações salvas'}</button>
+      <button class="btn${cf === 'rst' ? ' danger' : ''}" data-act="restore-squads">${cf === 'rst' ? 'Confirmar: restaurar elencos' : 'Restaurar elencos originais'}</button>
+      <p class="hint">Restaurar devolve os ${Object.keys(SEED).length} clubes que já vêm com elenco ao original e apaga as suas edições neles.</p></div>
+    <p class="hint">Prancheta tática, versão ${APP_VERSION}. Tudo fica salvo só neste aparelho.</p>`;
+}
+
 /* ---------- início ---------- */
 Object.keys(localDocs).forEach(id => mergeDoc(id, localDocs[id]));
+/* Elencos que já vêm no app (fim da temporada 2026). Só entram em clube com elenco vazio ou de exemplo. */
+const SEED = {
+ "flamengo": "1 Rossi\n42 Andrew\n2 Varela\n3 Léo Ortiz\n4 Léo Pereira\n6 A. Lucas\n13 Danilo\n22 E. Royal\n26 A. Sandro\n44 Vitão\n61 João Victor\n5 Pulgar\n8 Saúl\n10 Arrascaeta\n11 L. Paquetá\n15 J. Carrascal\n18 N. de la Cruz\n21 Jorginho\n52 E. Araújo\n7 Luiz Araújo\n9 Pedro\n14 A. Valencia\n16 S. Lino\n19 G. Plata\n27 B. Henrique\n30 J. Freitas",
+ "corinthians": "1 H. Souza\n40 F. Longo\n51 Kauê\n2 Matheuzinho\n3 G. Paulista\n5 A. Ramalho\n13 G. Henrique\n20 P. Milans\n21 M. Bidu\n26 Angileri\n46 Hugo\n47 João Pedro\n55 I. Machado\n7 B. Bidon\n8 Garro\n14 Raniele\n19 Carrillo\n29 Allan\n35 Charles\n49 André Luiz\n61 Dieguinho\n77 Lingard\n80 A. Santana\n9 Yuri Alberto\n10 Memphis\n11 Vitinho\n18 Pedro Raul\n31 Kayke\n37 Kaio César\n52 Labyad\n56 Gui Negão",
+ "palmeiras": "1 C. Miguel\n14 Lomba\n21 Bertinato\n2 Barboza\n3 B. Fuchs\n4 Giay\n6 Jefté\n12 Khellven\n15 G. Gómez\n22 Piquerez\n26 Murilo\n7 F. Anderson\n8 A. Pereira\n11 J. Arias\n17 M. Freitas\n18 Maurício\n30 L. Evangelista\n32 E. Martínez\n9 V. Roque\n10 Paulinho\n19 R. Sosa\n42 J. López",
+ "sao-paulo": "23 Rafael\n31 Coronel\n52 F. Preis\n2 Tolói\n5 Arboleda\n12 I. Borduchi\n18 Wendell\n19 L. Ramon\n20 Buta\n22 D. Duarte\n35 Sabino\n54 L. Osorio\n56 N. Bosshardt\n8 M. Antônio\n16 Bobadilla\n28 Newton\n29 P. Maia\n80 Cauly\n94 Danielzinho\n7 L. Moura\n9 Calleri\n10 Luciano\n11 Ferreira\n17 A. Silva\n27 V. Sá\n37 Arthur\n43 G. Santana\n45 L. Marques\n49 R. Francisco",
+ "santos": "1 Diógenes\n67 R. Falcão\n34 João Paulo\n77 G. Brazão\n79 João Pedro\n3 V. Lira\n4 Veríssimo\n14 L. Peres\n18 I. Vinícius\n26 João Ananias\n27 D. Fernandes\n31 G. Escobar\n38 R. Gonzaga\n42 João Alencar\n5 João Schmidt\n6 Arthur\n8 G. Bontempo\n10 Neymar\n15 W. Arão\n16 Thaciano\n20 Pepê\n22 Barreal\n25 G. Menino\n28 C. Oliva\n30 M. Terceros\n32 Rollheiser\n48 G. Henrique\n81 S. Pierri\n7 Robinho Jr.\n9 Gabriel\n11 Rony\n17 Caballero\n21 Moisés\n39 P. Assis\n47 M. Xavier\n55 Pradella\n57 Nadson\nRodinei\nLima\nSandry",
+ "vasco": "1 Léo Jardim\n13 Fuzato\n37 Pablo\n2 J. Rodríguez\n4 Saldivia\n6 L. Piton\n29 Paulinho\n30 Robert\n43 L. Freitas\n46 Cuesta\n66 Cuiabano\n96 P. Henrique\n3 Tchê Tchê\n5 S. Sosa\n8 Jair\n17 N. Moreira\n22 Lescano\n23 T. Mendes\n7 David\n9 Colidio\n10 J. Rojas\n11 A. Gómez\n18 Hinestroza\n19 B. Duarte\n20 Brenner\n28 Adson",
+ "fluminense": "1 Fábio\n27 Pitaluga\n2 S. Xavier\n3 Thiago Silva\n4 Ignácio\n6 René\n13 Arana\n21 I. Rabello\n22 Freytes\n23 Guga\n29 J. Millan\n8 Martinelli\n10 Ganso\n16 Nonato\n25 Alisson\n32 L. Acosta\n35 Hércules\n36 Vagno\n94 Otávio\n7 Hulk\n9 J. Kennedy\n11 Savarino\n14 Cano\n15 M. Reis\n17 Canobbio\n19 R. Castillo\n30 Soteldo\n90 K. Serna",
+ "atletico-mg": "1 G. Delfim\n22 Everson\n31 Robert\n46 P. Cobra\n2 Natanael\n3 I. Román\n4 Tressoldi\n6 J. Alonso\n13 Lyanco\n14 Vitor Hugo\n16 R. Lodi\n23 Preciado\n36 K. Pascini\n40 Vitão\n5 Alexsander\n8 Maycon\n10 Scarpa\n11 Bernard\n17 I. Gomes\n19 Reinier\n20 Patrick\n21 A. Franco\n25 T. Pérez\n30 Victor Hugo\n38 Índio\n39 M. Cissé\n48 M. Iseppe\n9 Cassierra\n27 A. Minda\n28 T. Cuello\n29 Cauã Soares\n92 Dudu",
+ "cruzeiro": "1 Cássio\n24 M. Eráclito\n41 Léo Aragão\n51 V. Lamounier\n81 Otávio\n2 Kauã Moraes\n12 William\n15 F. Bruno\n23 Fagner\n25 L. Villalba\n27 G. Rojas\n34 J. Jesus\n43 João Marcelo\n5 Zé Lucas\n7 M. Henrique\n8 Gerson\n10 M. Pereira\n16 L. Silva\n29 L. Romero\n40 R. Gabriel\n11 Marquinhos\n17 Sinisterra\n19 Kaio Jorge\n20 Wesley\n22 N. Villarreal\n57 R. Lelis\n67 João Costa\n70 K. Kenji\n77 G. Pec\n94 Wanderson\n97 L. Rodríguez\n99 K. Arroyo",
+ "gremio": "1 Weverton\n12 G. Grando\n24 Stallbaum\n31 Menegon\n2 Balbuena\n3 W. Leonardo\n4 Kannemann\n14 M. Rocha\n18 João Pedro\n23 Marlon\n27 D. Caito\n32 V. Ramon\n38 C. Paulista\n5 Nardoni\n10 Krovinovic\n15 D. Barbosa\n17 Dodi\n19 Noriega\n20 Villasanti\n39 Tiaguinho\n7 Pavón\n9 Amuzu\n21 M. Tetê\n22 Braithwaite\n30 M. Nascimento\n77 J. Cabral\n95 C. Vinícius\n99 Enamorado"
+};
+Object.assign(SEED, {
+ "athletico": "1 Mycael\n23 Santos\n42 M. Rocha\n2 Gilberto Jr.\n3 Léo\n5 Filipinho\n12 Gilberto\n13 Terán\n15 G. Veiga\n25 Dantas\n26 Claudinho\n29 Benavídez\n32 Vitinho\n33 J. Aguirre\n36 A. Monteiro\n37 L. Esquivel\n14 L. Gustavo\n16 Jádson\n17 A. García\n18 L. Marezi\n27 Portilla\n39 Cerci\n10 Zapelli\n7 S. Mendoza\n9 Viveros\n19 Rivaldo\n21 Leozinho\n22 L. Amorim\nAlemão\nK. Vargas",
+ "bahia": "17 G. Herrera\n18 L. López\n22 Léo\n3 M. Moreno\n4 Kanu\n31 R. Gómez\n33 D. Duarte\n43 L. Gustavo\n44 M. Victor\n46 Juba\n6 Jean Lucas\n10 É. Ribeiro\n11 R. Nestor\n14 Erick\n15 M. Araújo\n19 C. Alexandre\n26 Acevedo\n7 Ademir\n9 Veliz\n12 Willian José\n16 E. Pulga\n23 Sanabria\n27 Everaldo\n99 C. Olivera",
+ "coritiba": "13 Keiller\n1 P. Morisco\n22 P. Rangel\n34 V. Martinelli\n26 Bruno Melo\n14 Bustos\n27 G. Ibson\n55 Jacy\n3 Maicon\n66 Gelado\n4 Moledo\n86 L. Taverna\n23 T. Coser\n21 T. Santos\n2 Tinga\n6 F. Jonatan\n15 Ararat\n36 Vini Paulista\n19 S. Gómez\n39 Gustavo\n10 Josué\n30 Khensane\n80 M. Dias\n25 Richard\n50 Tissi\n5 N. Fonseca\n33 D. Alves\n77 Breno Lopes\n20 Keno\n7 Lavega\n37 Crepaldi\n11 L. Ronier\n17 Ocampo\n18 Paulo Roberto\n32 P. Rocha\n78 R. Marques\n99 R. Rodrigues\n28 Fabinho",
+ "mirassol": "1 Georgemy\n22 Walter\n23 Alex Muralha\n90 Thomazella\n2 L. Oliveira\n3 W. Machado\n6 Reinaldo\n12 Victor Luis\n18 Elias\n20 D. Borges\n32 I. Marques\n34 João Victor\n44 Gabriel\n5 J. Wellington\n7 Shaylon\n8 Denilson\n10 Chico\n19 G. Mosquito\n21 José Aldo\n25 N. Moura\n33 C. Eduardo\n55 Cazonatti\n80 Wallison\n9 André Luis\n11 Negueba\n17 Fernando\n30 B. Santos\n77 Alesson\n95 E. Carioca\n96 Carlos Eduardo\n99 Zé Roberto",
+ "bragantino": "1 Cleiton\n18 T. Volpi\n37 Fabrício\n2 G. Rodríguez\n3 E. Santos\n4 Alix\n12 Vanderlan\n16 G. Marques\n23 Sant'Anna\n29 J. Capixaba\n34 Hurtado\n5 Fabinho\n6 Gabriel\n7 Ramires\n15 I. Sosa\n20 Rodriguinho\n21 L. Barbosa\n22 Gustavinho\n25 B. Conceição\n27 Davi Gomes\n28 P. Silva\n35 M. Fernandes\n41 Yuri\n8 Sasha\n9 Pitta\n11 Fernando\n17 Vinicinho\n19 B. Gonçalves\n30 Mosquera\n32 J. Herrera\n47 Wallace Yan",
+ "vitoria": "1 L. Arcanjo\n35 Fintelman\n2 Britez\n3 Darlan\n4 Camutanga\n5 Riccieli\n12 Tarzia\n13 Ramon\n18 K. Santos\n25 Cacá\n36 L. Cândido\n8 Pochettino\n10 Matheus\n15 Walace\n16 R. Ismael\n19 E. Saverio\n21 Dudu\n26 Edenilson\n32 E. Martínez\n41 W. Sacramento\n44 Baralhas\n46 Almaraz\n77 Laquintana\n88 Zé Vitor\n95 Caique\n7 Marinho\n9 Alex Bruno\n20 Lucas\n23 F. Santos\n28 A. Bispo\n33 Erick\n49 M. Vinicius\n79 Kayzer\n91 Renê\nG. Inácio",
+ "juventude": "12 M. Miranda\n13 Jandrei\n21 Ruan\n25 Guruceaga\n31 Zé Henrique\n2 Ewerton\n3 Luan\n4 Wilker Ángel\n5 Cipriano\n22 M. Hermes\n23 Abner\n28 Ruschel\n32 Igor Marques\n34 Rodrigo Sam\n36 Natã\n43 Bernardo\n47 M. Paulo\n55 Hudson\n93 Reginaldo\n6 Sforza\n8 D. Giraldo\n10 Nenê\n16 Jádson\n27 Batalla\n33 L. Fernandes\n44 Mandaca\n72 Peixoto\n77 L. Henrique\n95 Caique\n97 Ênio\n7 G. Veron\n9 Gilberto\n11 Giovanny\n17 Babi\n18 É. Galego\n19 Taliari\n35 Pinna\n90 J. Scatolin\n98 M. Santos\n99 Bilu"
+});
+function seedSquad(id, txt){
+  const tmp = {squad:[]};
+  txt.split('\n').forEach((l, i) => {
+    const r = parseLine(l, tmp);
+    if (r && r.name) tmp.squad.push({id:'s_' + id + '_' + (i + 1), name:r.name.slice(0, 28), num:r.num});
+  });
+  return tmp.squad;
+}
+Object.keys(SEED).forEach(id => {
+  const c = S.byId[id];
+  if (c && c.squad.every(p => /^Jogador \d+$/.test(p.name))){ c.squad = seedSquad(id, SEED[id]); c.lineup = Array(11).fill(null); }
+});
 const ls = lsGet(LS_SEL);
 if (ls && ls.sel){ if (S.byId[ls.sel.A]) S.sel.A = ls.sel.A; if (S.byId[ls.sel.B]) S.sel.B = ls.sel.B; S.flip = !!ls.flip; }
 fixSel();
-render();
+S.set = Object.assign({theme:'auto', names:true}, lsGet(LS_SET) || {});
+applySettings();
+showScreen('home');
 connectDb();
 })();
 </script>

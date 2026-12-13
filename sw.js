@@ -1,6 +1,6 @@
 /* Service worker da Prancheta tática: deixa o app abrir sem internet.
    Ao publicar uma versão nova do app, aumente o número em VERSAO. */
-const VERSAO = 'prancheta-v1';
+const VERSAO = 'prancheta-v5';
 const NUCLEO = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
