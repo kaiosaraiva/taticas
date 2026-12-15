@@ -96,6 +96,24 @@ select{min-height:44px;min-width:0;max-width:100%;border-radius:8px;border:1px s
 .ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:1000;transform:translate(-50%,-50%)}
 .ghost svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 
+/* Ferramentas de desenho */
+.tools{flex:none;position:relative}
+.tscroll{display:flex;align-items:stretch;gap:4px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tscroll::-webkit-scrollbar{display:none}
+.tb{flex:none;width:56px;min-height:56px;padding:4px 2px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 10.5px/1.1 var(--f-body);cursor:pointer;color:var(--ink)}
+.tb svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.tb:disabled{opacity:.4;cursor:default}
+.tsep{flex:none;width:1px;margin:6px 2px;background:var(--line)}
+.cdot{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);display:block}
+.cpop{position:absolute;left:0;right:0;max-width:560px;top:calc(100% + 2px);z-index:30;padding:12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px}
+.cpop .pal{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.cpop .pw{height:40px}
+.draw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.draw .dtx{font:700 40px var(--f-display);letter-spacing:.02em}
+.field.drawing{cursor:crosshair}
+.field.drawing .pl{cursor:crosshair}
+
 /* Tela inicial */
 .home{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow-y:auto}
 .hwrap{width:min(100%,560px);display:flex;flex-direction:column;align-items:stretch;gap:16px;padding-block:12px}
@@ -205,6 +223,11 @@ textarea{min-height:110px;resize:vertical}
   <div class="teams" id="teams"></div>
 </header>
 
+<div class="tools" id="tools" role="toolbar" aria-label="Ferramentas de desenho" hidden>
+  <div class="tscroll" id="tscroll"></div>
+  <div class="cpop" id="cpop" hidden></div>
+</div>
+
 <main class="stage">
   <div class="fw"><div class="field" id="field"></div></div>
   <aside class="strip" id="strip" aria-label="Bancos de reservas"></aside>
@@ -232,6 +255,15 @@ textarea{min-height:110px;resize:vertical}
   <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="setT">
     <header class="sh"><h2 id="setT">Configurações</h2><button class="btn primary" data-act="close-ov">Pronto</button></header>
     <div class="pbody" id="setBody"></div>
+  </section>
+</div>
+<div class="ov" id="ovText" hidden>
+  <section class="sheet small" role="dialog" aria-modal="true" aria-labelledby="txT">
+    <header class="sh"><h2 id="txT">Texto no campo</h2></header>
+    <div class="pbody">
+      <div><label for="txIn">Texto</label><input id="txIn" maxlength="24" autocomplete="off"></div>
+      <div class="btnrow"><button class="btn primary" data-act="tx-ok">Salvar</button><button class="btn danger" data-act="tx-del" id="txDel">Excluir</button><button class="btn" data-act="close-ov">Cancelar</button></div>
+    </div>
   </section>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -388,7 +420,8 @@ const S = {
   sel: {A:'flamengo', B:'corinthians'},
   flip: false,
   free: {A:{}, B:{}},
-  ui: {editId:null, slot:0, base:null, tone:.5, dlg:null, pick:null, confirm:null}
+  ui: {editId:null, slot:0, base:null, tone:.5, dlg:null, pick:null, confirm:null},
+  draw: {shapes:[], hist:[], tool:'move', color:'#F6D100', base:7, tone:.5, sel:null, act:null, pop:false, txt:null, noClick:0}
 };
 DEFAULTS.forEach(d => { const c = {id:d[0], name:d[1], custom:false, kit:clone(d[2]), formation:'4-3-3', lineup:Array(11).fill(null), squad:[]}; S.clubs.push(c); S.byId[c.id] = c; });
 
@@ -434,7 +467,7 @@ function mergeDoc(id, d){
 let dbh = null, dbMode = 'pending', busy = false, again = false, timer = null;
 const dirty = new Set(), gone = new Set();
 const LS_CLUBS = 'prancheta.v1.clubs', LS_SEL = 'prancheta.v1.sel', LS_SET = 'prancheta.v1.settings';
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 let localDocs = lsGet(LS_CLUBS) || {};
@@ -523,6 +556,7 @@ function renderField(){
       h += `<div class="pl" data-team="${T}" data-pid="${esc(pid)}" data-slot="${i}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%" role="button" tabindex="0" aria-label="${esc(pl.name || 'Sem nome')}, número ${esc(pl.num)}. Toque para editar.">${shirt(i === 0 ? gkKit(c, T) : c.kit, pl.num)}<span class="nm">${esc(pl.name || 'Sem nome')}</span></div>`;
     });
   }
+  h += drawSvg();
   byId('field').innerHTML = h;
 }
 function renderStrip(){
@@ -538,15 +572,15 @@ function renderStrip(){
   }
   byId('strip').innerHTML = h;
 }
-function render(){ renderTop(); renderField(); renderStrip(); if (!byId('home').hidden) renderHome(); }
+function render(){ renderTop(); renderField(); renderStrip(); renderTools(); if (!byId('home').hidden) renderHome(); }
 
 /* ---------- avisos e janelas ---------- */
 let toastT = null;
 function toast(msg){ const t = byId('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
 function showOv(id){ byId(id).hidden = false; }
 function closeOv(){
-  ['ovClubs','ovPlayer','ovPick','ovSet'].forEach(i => { byId(i).hidden = true; });
-  S.ui.dlg = null; S.ui.pick = null; S.ui.confirm = null;
+  ['ovClubs','ovPlayer','ovPick','ovSet','ovText'].forEach(i => { byId(i).hidden = true; });
+  S.draw.txt = null; S.ui.dlg = null; S.ui.pick = null; S.ui.confirm = null;
   render();
 }
 
@@ -667,6 +701,265 @@ function fillSample(T){
   toast('Elenco de exemplo criado. Edite em Clubes.');
 }
 
+/* ---------- desenho sobre o campo ---------- */
+const D = S.draw;
+const VW = 680, VH = 1050;
+const f1 = n => Math.round(n * 10) / 10;
+const TOOLS = [['move','Mover'],['arrow','Seta'],['dash','Tracejada'],['circle','Círculo'],['rect','Retângulo'],['free','Lápis'],['text','Texto'],['erase','Borracha']];
+const IC = {
+  move:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  arrow:'<path d="M5 19L19 5M10 5h9v9"/>',
+  dash:'<path d="M4 20l3-3M10 14l4-4M17 7l3-3"/>',
+  circle:'<circle cx="12" cy="12" r="8"/>',
+  rect:'<rect x="4" y="6" width="16" height="12" rx="1.5"/>',
+  free:'<path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z M14 7l3 3"/>',
+  text:'<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+  erase:'<path d="M4.5 14.5l8-8a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L12 19H8l-3.5-3.5a1 1 0 0 1 0-1zM8 19h11"/>',
+  undo:'<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  del:'<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
+  clear:'<path d="M5 5l14 14M19 5L5 19"/>'
+};
+const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[n]}</svg>`;
+const ctrl = s => s.cp || [(s.p0[0] + s.p1[0]) / 2, (s.p0[1] + s.p1[1]) / 2];
+const qpt = (a, b, c, t) => { const u = 1 - t; return [u*u*a[0] + 2*u*t*b[0] + t*t*c[0], u*u*a[1] + 2*u*t*b[1] + t*t*c[1]]; };
+const handleList = s => [{w:'cp', p:qpt(s.p0, ctrl(s), s.p1, .5)}, {w:'p1', p:s.p1}, {w:'p0', p:s.p0}];
+
+function arrowGeom(s){
+  const cp = ctrl(s), p0 = s.p0, p1 = s.p1;
+  let dx = p1[0] - cp[0], dy = p1[1] - cp[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const H = 36, Wd = 17;
+  let e = p1, head = '';
+  if (s.head){
+    e = [p1[0] - dx*H*.55, p1[1] - dy*H*.55];
+    const bx = p1[0] - dx*H, by = p1[1] - dy*H, nx = -dy, ny = dx;
+    head = `<polygon points="${f1(p1[0])},${f1(p1[1])} ${f1(bx+nx*Wd)},${f1(by+ny*Wd)} ${f1(bx-nx*Wd)},${f1(by-ny*Wd)}" fill="${s.c}" stroke="rgba(0,0,0,.4)" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  return {d:`M${f1(p0[0])},${f1(p0[1])} Q${f1(cp[0])},${f1(cp[1])} ${f1(e[0])},${f1(e[1])}`, head};
+}
+function freeD(pts){
+  const q = pts.map(p => [f1(p[0]), f1(p[1])]);
+  if (q.length === 1) return `M${q[0][0]},${q[0][1]} l.1,0`;
+  let d = `M${q[0][0]},${q[0][1]}`;
+  for (let i = 1; i < q.length - 1; i++) d += ` Q${q[i][0]},${q[i][1]} ${f1((q[i][0] + q[i+1][0]) / 2)},${f1((q[i][1] + q[i+1][1]) / 2)}`;
+  const l = q[q.length - 1];
+  return d + ` L${l[0]},${l[1]}`;
+}
+function shapeSvg(s, sel){
+  const c = s.c, st = sel ? ' style="filter:drop-shadow(0 0 7px #fff)"' : '';
+  const cap = 'stroke-linecap="round" stroke-linejoin="round" fill="none"';
+  const dash = s.dash ? ' stroke-dasharray="14 22"' : '';
+  const ln = d => `<path d="${d}" ${cap} stroke="rgba(0,0,0,.35)" stroke-width="12"${dash}/><path d="${d}" ${cap} stroke="${c}" stroke-width="7"${dash}/>`;
+  let g = '';
+  if (s.t === 'arrow'){ const a = arrowGeom(s); g = ln(a.d) + a.head; }
+  else if (s.t === 'free') g = ln(freeD(s.pts));
+  else if (s.t === 'circle') g = `<circle cx="${f1(s.cx)}" cy="${f1(s.cy)}" r="${f1(s.r)}" fill="${c}" fill-opacity=".16" stroke="rgba(0,0,0,.35)" stroke-width="12"/><circle cx="${f1(s.cx)}" cy="${f1(s.cy)}" r="${f1(s.r)}" fill="none" stroke="${c}" stroke-width="7"/>`;
+  else if (s.t === 'rect'){
+    const x = Math.min(s.p0[0], s.p1[0]), y = Math.min(s.p0[1], s.p1[1]), w = Math.abs(s.p1[0] - s.p0[0]), h = Math.abs(s.p1[1] - s.p0[1]);
+    const r = `x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="6"`;
+    g = `<rect ${r} fill="${c}" fill-opacity=".16" stroke="rgba(0,0,0,.35)" stroke-width="12" stroke-linejoin="round"/><rect ${r} fill="none" stroke="${c}" stroke-width="7" stroke-linejoin="round"/>`;
+  } else if (s.t === 'text'){
+    const o = lum(c) > .42 ? '#000' : '#fff';
+    g = `<text class="dtx" x="${f1(s.x)}" y="${f1(s.y)}" text-anchor="middle" dominant-baseline="central" fill="${c}" stroke="${o}" stroke-opacity=".85" stroke-width="8" paint-order="stroke" stroke-linejoin="round">${esc(s.s)}</text>`;
+  }
+  return `<g${st}>${g}</g>`;
+}
+function drawInner(){
+  let h = '';
+  D.shapes.forEach((s, i) => { h += shapeSvg(s, i === D.sel && D.tool !== 'move'); });
+  const s = D.sel != null ? D.shapes[D.sel] : null;
+  if (s && s.t === 'arrow' && D.tool !== 'move'){
+    handleList(s).forEach(x => { h += `<circle cx="${f1(x.p[0])}" cy="${f1(x.p[1])}" r="${x.w === 'cp' ? 17 : 14}" fill="${x.w === 'cp' ? '#F2B01E' : '#fff'}" stroke="#000" stroke-opacity=".7" stroke-width="3"/>`; });
+  }
+  return h;
+}
+function drawSvg(){ return `<svg class="draw" id="draw" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${drawInner()}</svg>`; }
+function refreshDraw(){ const el = byId('draw'); if (el) el.innerHTML = drawInner(); }
+let drawRaf = 0;
+function scheduleDraw(){ if (drawRaf) return; drawRaf = requestAnimationFrame(() => { drawRaf = 0; refreshDraw(); }); }
+
+/* barra de ferramentas */
+let lastTools = '';
+function renderTools(){
+  const fld = byId('field'); if (fld) fld.classList.toggle('drawing', D.tool !== 'move');
+  const tb = t => `<button class="tb" data-act="tool" data-v="${t[0]}" aria-pressed="${D.tool === t[0]}" aria-label="${t[1]}">${ic(t[0])}<span>${t[1]}</span></button>`;
+  const h = tb(TOOLS[0]) + '<i class="tsep"></i>' + TOOLS.slice(1).map(tb).join('') + '<i class="tsep"></i>'
+    + `<button class="tb" data-act="d-pop" aria-expanded="${D.pop}" aria-label="Cor do desenho"><span class="cdot" id="cdot" style="background:${D.color}"></span><span>Cor</span></button><i class="tsep"></i>`
+    + `<button class="tb" data-act="d-undo" aria-label="Desfazer"${D.hist.length ? '' : ' disabled'}>${ic('undo')}<span>Desfazer</span></button>`
+    + `<button class="tb" data-act="d-del" aria-label="Excluir o desenho selecionado"${D.sel != null ? '' : ' disabled'}>${ic('del')}<span>Excluir</span></button>`
+    + `<button class="tb" data-act="d-clear" aria-label="Limpar todos os desenhos"${D.shapes.length ? '' : ' disabled'}>${ic('clear')}<span>Limpar</span></button>`;
+  if (h === lastTools) return;
+  lastTools = h; byId('tscroll').innerHTML = h;
+}
+function renderPop(){
+  const el = byId('cpop'); el.hidden = !D.pop; if (!D.pop) return;
+  const pal = PALETTE.map((p, i) => `<button class="pw${D.base === i ? ' on' : ''}" style="background:${p.h}" data-act="d-base" data-v="${i}" aria-label="${p.n}" title="${p.n}"></button>`).join('');
+  const tone = D.base == null ? '<p class="hint">Toque numa cor para ver os tons.</p>'
+    : `<div><label>Tons de ${PALETTE[D.base].n}</label><div class="tone" id="dtone" style="background:${toneGrad(D.base)}" role="slider" aria-label="Tom da cor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(D.tone * 100)}"><i style="left:${(D.tone * 100).toFixed(1)}%"></i></div></div>`;
+  el.innerHTML = `<div class="pal" role="group" aria-label="Cores do desenho">${pal}</div>${tone}`;
+}
+
+/* histórico */
+function pushHist(){ D.hist.push(clone(D.shapes)); if (D.hist.length > 60) D.hist.shift(); }
+function setDrawColor(h, push){
+  D.color = h;
+  const s = D.sel != null ? D.shapes[D.sel] : null;
+  if (s){ if (push) pushHist(); s.c = h; refreshDraw(); }
+}
+function rotPt(p){ return [VW - p[0], VH - p[1]]; }
+function rotShape(s){
+  if (s.p0) s.p0 = rotPt(s.p0); if (s.p1) s.p1 = rotPt(s.p1); if (s.cp) s.cp = rotPt(s.cp);
+  if (s.pts) s.pts = s.pts.map(rotPt);
+  if (s.t === 'circle'){ s.cx = VW - s.cx; s.cy = VH - s.cy; }
+  if (s.t === 'text'){ s.x = VW - s.x; s.y = VH - s.y; }
+}
+function flipDraw(){ D.shapes.forEach(rotShape); D.hist.forEach(h => h.forEach(rotShape)); }
+
+/* geometria dos toques */
+function fieldPt(e){
+  const r = byId('field').getBoundingClientRect();
+  return [clamp((e.clientX - r.left) / r.width * VW, 0, VW), clamp((e.clientY - r.top) / r.height * VH, 0, VH)];
+}
+function segD(p, a, b){
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx*dx + dy*dy;
+  const t = L ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L, 0, 1) : 0;
+  return Math.hypot(p[0] - a[0] - t*dx, p[1] - a[1] - t*dy);
+}
+function polyD(p, pts){
+  if (pts.length === 1) return Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]);
+  let m = 1e9; for (let i = 1; i < pts.length; i++) m = Math.min(m, segD(p, pts[i-1], pts[i])); return m;
+}
+function shapeDist(s, p){
+  if (s.t === 'arrow'){ const c = ctrl(s), pts = []; for (let i = 0; i <= 24; i++) pts.push(qpt(s.p0, c, s.p1, i / 24)); return polyD(p, pts); }
+  if (s.t === 'free') return polyD(p, s.pts);
+  if (s.t === 'circle') return Math.abs(Math.hypot(p[0] - s.cx, p[1] - s.cy) - s.r);
+  if (s.t === 'rect'){
+    const x0 = Math.min(s.p0[0], s.p1[0]), x1 = Math.max(s.p0[0], s.p1[0]), y0 = Math.min(s.p0[1], s.p1[1]), y1 = Math.max(s.p0[1], s.p1[1]);
+    return polyD(p, [[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]);
+  }
+  if (s.t === 'text'){ const w = s.s.length * 20 + 24; return Math.hypot(Math.max(Math.abs(p[0] - s.x) - w / 2, 0), Math.max(Math.abs(p[1] - s.y) - 26, 0)); }
+  return 1e9;
+}
+function hitTest(p, tol, only){
+  for (let i = D.shapes.length - 1; i >= 0; i--){ const s = D.shapes[i]; if (only && s.t !== only) continue; if (shapeDist(s, p) <= tol) return i; }
+  return -1;
+}
+function eraseAt(a, p){
+  const i = hitTest(p, 26); if (i < 0) return;
+  if (!a.pushed){ pushHist(); a.pushed = true; }
+  D.shapes.splice(i, 1); D.sel = null; scheduleDraw();
+}
+function canDraw(e){
+  if (D.tool === 'move') return false;
+  if (e.pointerType !== 'touch') return true;
+  const f = S.set.finger;
+  return f === 'on' || (f !== 'off' && !S.set.pen);
+}
+function makeShape(a){
+  const p = a.pts[a.pts.length - 1], p0 = a.p0, c = D.color;
+  if (D.tool === 'arrow') return {t:'arrow', dash:false, head:true, c, p0, p1:p, cp:null};
+  if (D.tool === 'dash') return {t:'arrow', dash:true, head:false, c, p0, p1:p, cp:null};
+  if (D.tool === 'circle') return {t:'circle', c, cx:p0[0], cy:p0[1], r:Math.hypot(p[0] - p0[0], p[1] - p0[1])};
+  if (D.tool === 'rect') return {t:'rect', c, p0, p1:p};
+  return {t:'free', c, pts:a.pts.slice()};
+}
+function growShape(s, p){
+  if (s.t === 'arrow') s.p1 = p;
+  else if (s.t === 'circle') s.r = Math.hypot(p[0] - s.cx, p[1] - s.cy);
+  else if (s.t === 'rect') s.p1 = p;
+  else if (s.t === 'free'){ const l = s.pts[s.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2.5) s.pts.push(p); }
+}
+function validShape(s){
+  if (s.t === 'arrow') return Math.hypot(s.p1[0] - s.p0[0], s.p1[1] - s.p0[1]) >= 14;
+  if (s.t === 'circle') return s.r >= 8;
+  if (s.t === 'rect') return Math.abs(s.p1[0] - s.p0[0]) >= 8 || Math.abs(s.p1[1] - s.p0[1]) >= 8;
+  if (s.t === 'free') return s.pts.length >= 2;
+  return true;
+}
+function drawStep(a, p){
+  if (a.k === 'handle'){
+    if (!a.pushed){ pushHist(); a.pushed = true; }
+    const s = a.sh;
+    if (a.w === 'cp'){ const m = [(s.p0[0] + s.p1[0]) / 2, (s.p0[1] + s.p1[1]) / 2]; s.cp = Math.hypot(p[0] - m[0], p[1] - m[1]) < 12 ? null : [2*p[0] - m[0], 2*p[1] - m[1]]; }
+    else s[a.w] = p;
+    return;
+  }
+  if (a.k === 'erase'){ eraseAt(a, p); return; }
+  if (!a.moved && Math.hypot(p[0] - a.p0[0], p[1] - a.p0[1]) < 10){ if (a.k === 'draw') a.pts.push(p); return; }
+  a.moved = true;
+  if (a.k !== 'draw') return;
+  if (!a.sh){ a.pts.push(p); pushHist(); D.sel = null; a.sh = makeShape(a); D.shapes.push(a.sh); return; }
+  growShape(a.sh, p);
+}
+function drawDown(e){
+  if (e.pointerType === 'pen' && !S.set.pen){ S.set.pen = true; saveSet(); }
+  if (D.pop && !(e.target.closest && e.target.closest('#cpop,[data-act="d-pop"]'))){ D.pop = false; renderPop(); renderTools(); }
+  const t = e.target.closest ? e.target.closest('#field') : null;
+  if (!t || !byId('home').hidden) return false;
+  if (D.act) return true;
+  if (e.pointerType === 'mouse' && e.button !== 0) return false;
+  if (!canDraw(e)) return false;
+  const p = fieldPt(e);
+  const a = {id:e.pointerId, k:'draw', p0:p, pts:[p], sh:null, moved:false, pushed:false};
+  const s = D.sel != null ? D.shapes[D.sel] : null;
+  if (s && s.t === 'arrow'){
+    const h = handleList(s).find(x => Math.hypot(x.p[0] - p[0], x.p[1] - p[1]) <= 34);
+    if (h){ a.k = 'handle'; a.w = h.w; a.sh = s; }
+  }
+  if (a.k === 'draw' && D.tool === 'erase'){ a.k = 'erase'; eraseAt(a, p); }
+  else if (a.k === 'draw' && D.tool === 'text') a.k = 'text';
+  D.act = a;
+  return true;
+}
+function drawMove(e){
+  const a = D.act; if (!a || e.pointerId !== a.id) return false;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  (evs && evs.length ? evs : [e]).forEach(ev => drawStep(a, fieldPt(ev)));
+  scheduleDraw();
+  return true;
+}
+function drawUp(e, cancel){
+  const a = D.act; if (!a || e.pointerId !== a.id) return false;
+  D.act = null; D.noClick = Date.now() + 450;
+  if (a.k === 'draw'){
+    if (a.sh){
+      if (!validShape(a.sh)){ D.shapes.pop(); D.hist.pop(); }
+      else if (a.sh.t === 'arrow') D.sel = D.shapes.length - 1;
+    } else if (!cancel){ const i = hitTest(a.p0, 24); D.sel = i >= 0 ? i : null; }
+  } else if (a.k === 'text' && !a.moved && !cancel) openText(a.p0);
+  refreshDraw(); renderTools();
+  return true;
+}
+function openText(p){
+  const i = hitTest(p, 24, 'text');
+  D.txt = {idx:i >= 0 ? i : null, x:clamp(p[0], 70, VW - 70), y:clamp(p[1], 34, VH - 34)};
+  byId('txIn').value = i >= 0 ? D.shapes[i].s : '';
+  byId('txDel').hidden = i < 0;
+  showOv('ovText');
+  setTimeout(() => { const x = byId('txIn'); x.focus(); x.select(); }, 40);
+}
+/* seletor de tons da cor do desenho */
+let dtonePress = null;
+function applyDTone(e, el){
+  const r = el.getBoundingClientRect(), t = clamp((e.clientX - r.left) / r.width, 0, 1);
+  D.tone = t; el.firstElementChild.style.left = (t * 100) + '%';
+  const dot = byId('cdot'); const col = toneColor(D.base, t); if (dot) dot.style.background = col;
+  setDrawColor(col, false);
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest ? e.target.closest('#dtone') : null; if (!el) return;
+  dtonePress = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch(_){}
+  if (D.sel != null) pushHist();
+  applyDTone(e, el);
+});
+document.addEventListener('pointermove', e => { if (dtonePress === e.pointerId){ const el = byId('dtone'); if (el) applyDTone(e, el); } });
+function dtoneEnd(e){ if (dtonePress === e.pointerId){ dtonePress = null; renderTools(); } }
+document.addEventListener('pointerup', dtoneEnd);
+document.addEventListener('pointercancel', dtoneEnd);
+/* depois de desenhar, o toque não deve abrir janelas de jogador ou posição */
+document.addEventListener('click', e => {
+  if (Date.now() < D.noClick && e.target.closest && e.target.closest('#field')){ e.stopPropagation(); e.preventDefault(); }
+}, true);
+
 /* ---------- arrastar e soltar ---------- */
 let press = null, ghost = null;
 const OFF = 46;
@@ -732,12 +1025,14 @@ function dropPlayer(p, x, y){
 }
 
 document.addEventListener('pointerdown', e => {
+  if (drawDown(e)) return;
   if (press) return;
   const t = e.target.closest ? e.target.closest('.pl,.br') : null; if (!t) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   press = {id:e.pointerId, x:e.clientX, y:e.clientY, t, team:t.dataset.team, pid:t.dataset.pid, from:t.classList.contains('pl') ? 'field' : 'bench', touch:e.pointerType !== 'mouse', drag:false, over:null};
 });
 document.addEventListener('pointermove', e => {
+  if (drawMove(e)) return;
   if (!press || e.pointerId !== press.id) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (!press.drag){
@@ -748,13 +1043,14 @@ document.addEventListener('pointermove', e => {
   moveGhost(e.clientX, e.clientY);
 });
 document.addEventListener('pointerup', e => {
+  if (drawUp(e)) return;
   if (!press || e.pointerId !== press.id) return;
   const p = press, wasDrag = p.drag;
   endPress();
   if (!wasDrag){ openPlayer(p.team, p.pid); return; }
   dropPlayer(p, e.clientX, e.clientY - (p.touch ? OFF : 0));
 });
-document.addEventListener('pointercancel', e => { if (press && e.pointerId === press.id) endPress(); });
+document.addEventListener('pointercancel', e => { if (drawUp(e, true)) return; if (press && e.pointerId === press.id) endPress(); });
 
 /* seletor de tons */
 let tonePress = null;
@@ -781,13 +1077,43 @@ const ACT = {
   'flip': () => {
     S.flip = !S.flip;
     ['A','B'].forEach(T => { Object.values(S.free[T]).forEach(f => { f.x = 100 - f.x; f.y = 100 - f.y; }); });
-    saveSel(); render();
+    flipDraw(); saveSel(); render();
   },
   'reset': () => { S.free = {A:{}, B:{}}; render(); toast('Jogadores de volta à formação.'); },
   'start': () => showScreen('board'),
   'go-home': () => showScreen('home'),
   'open-settings': () => { S.ui.confirm = null; renderSettings(); showOv('ovSet'); },
   'set-theme': b => { S.set.theme = b.dataset.v; saveSet(); applySettings(); renderSettings(); },
+  'set-finger': b => { S.set.finger = b.dataset.v; saveSet(); renderSettings(); },
+  'tool': b => { D.tool = b.dataset.v; if (D.tool === 'move') D.sel = null; D.pop = false; refreshDraw(); renderTools(); renderPop(); },
+  'd-pop': () => { D.pop = !D.pop; renderTools(); renderPop(); },
+  'd-base': b => {
+    const i = +b.dataset.v; D.base = i; D.tone = i === 0 ? 1 : (i === 1 ? 0 : .5);
+    setDrawColor(PALETTE[i].h, true); renderTools(); renderPop();
+  },
+  'd-undo': () => {
+    if (!D.hist.length) return;
+    D.shapes = D.hist.pop(); D.sel = null; refreshDraw(); renderTools();
+  },
+  'd-del': () => {
+    if (D.sel == null || !D.shapes[D.sel]) return;
+    pushHist(); D.shapes.splice(D.sel, 1); D.sel = null; refreshDraw(); renderTools();
+  },
+  'd-clear': () => {
+    if (!D.shapes.length) return;
+    pushHist(); D.shapes = []; D.sel = null; refreshDraw(); renderTools(); toast('Desenhos apagados. Toque em Desfazer para trazer de volta.');
+  },
+  'tx-ok': () => {
+    const t = D.txt; if (!t) return;
+    const v = byId('txIn').value.trim().slice(0, 24);
+    if (t.idx != null){ pushHist(); if (v) D.shapes[t.idx].s = v; else D.shapes.splice(t.idx, 1); }
+    else if (v){ pushHist(); D.shapes.push({t:'text', c:D.color, x:t.x, y:t.y, s:v}); }
+    D.sel = null; closeOv();
+  },
+  'tx-del': () => {
+    const t = D.txt; if (t && t.idx != null){ pushHist(); D.shapes.splice(t.idx, 1); D.sel = null; }
+    closeOv();
+  },
   'set-names': b => { S.set.names = b.dataset.v === '1'; saveSet(); applySettings(); renderSettings(); },
   'clear-lineups': () => {
     if (S.ui.confirm !== 'clr'){ S.ui.confirm = 'clr'; renderSettings(); return; }
@@ -892,7 +1218,12 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape'){ if (!byId('ovClubs').hidden || !byId('ovPlayer').hidden || !byId('ovPick').hidden || !byId('ovSet').hidden) closeOv(); return; }
+  if (e.key === 'Escape'){ if (!byId('ovClubs').hidden || !byId('ovPlayer').hidden || !byId('ovPick').hidden || !byId('ovSet').hidden || !byId('ovText').hidden) closeOv(); else if (D.pop){ D.pop = false; renderPop(); renderTools(); } return; }
+  if (e.target.id === 'txIn' && e.key === 'Enter'){ ACT['tx-ok'](); return; }
+  if (byId('home').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')){
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); ACT['d-undo'](); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace'){ if (D.sel != null){ e.preventDefault(); ACT['d-del'](); return; } }
+  }
   if (e.key === 'Enter' && e.target.id && (e.target.id === 'pdName' || e.target.id === 'pdNum')){ ACT['pl-save'](); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList){
     const t = e.target;
@@ -906,6 +1237,7 @@ function showScreen(name){
   const home = name === 'home';
   byId('home').hidden = !home;
   document.querySelector('header.top').hidden = home;
+  byId('tools').hidden = home; if (home && D.pop){ D.pop = false; renderPop(); }
   document.querySelector('main.stage').hidden = home;
   render();
 }
@@ -920,6 +1252,8 @@ function renderSettings(){
   byId('setBody').innerHTML = `
     <div class="sec"><label>Tema</label><div class="chips" role="group" aria-label="Tema">${chips([['auto','Automático'],['light','Claro'],['dark','Escuro']], t.theme, 'set-theme')}</div></div>
     <div class="sec"><label>Nome embaixo da camisa, no campo</label><div class="chips" role="group" aria-label="Nome nas camisas">${chips([['1','Mostrar'],['0','Ocultar']], t.names ? '1' : '0', 'set-names')}</div></div>
+    <div class="sec"><label>Dedo desenha</label><div class="chips" role="group" aria-label="Dedo desenha">${chips([['auto','Automático'],['on','Sempre'],['off','Nunca']], t.finger, 'set-finger')}</div>
+      <p class="hint">Automático: se o aparelho tem caneta, a caneta desenha e o dedo só move os jogadores. Sem caneta, o dedo desenha. ${t.pen ? 'Caneta detectada neste aparelho.' : 'Nenhuma caneta detectada ainda.'}</p></div>
     <div class="sec"><label>Dados</label>
       <button class="btn${cf === 'clr' ? ' danger' : ''}" data-act="clear-lineups">${cf === 'clr' ? 'Confirmar: limpar escalações' : 'Limpar escalações salvas'}</button>
       <button class="btn${cf === 'rst' ? ' danger' : ''}" data-act="restore-squads">${cf === 'rst' ? 'Confirmar: restaurar elencos' : 'Restaurar elencos originais'}</button>
@@ -966,7 +1300,8 @@ Object.keys(SEED).forEach(id => {
 const ls = lsGet(LS_SEL);
 if (ls && ls.sel){ if (S.byId[ls.sel.A]) S.sel.A = ls.sel.A; if (S.byId[ls.sel.B]) S.sel.B = ls.sel.B; S.flip = !!ls.flip; }
 fixSel();
-S.set = Object.assign({theme:'auto', names:true}, lsGet(LS_SET) || {});
+S.set = Object.assign({theme:'auto', names:true, finger:'auto', pen:false}, lsGet(LS_SET) || {});
+if (!['auto','on','off'].includes(S.set.finger)) S.set.finger = 'auto';
 applySettings();
 showScreen('home');
 connectDb();
