@@ -467,7 +467,7 @@ function mergeDoc(id, d){
 let dbh = null, dbMode = 'pending', busy = false, again = false, timer = null;
 const dirty = new Set(), gone = new Set();
 const LS_CLUBS = 'prancheta.v1.clubs', LS_SEL = 'prancheta.v1.sel', LS_SET = 'prancheta.v1.settings';
-const APP_VERSION = '6';
+const APP_VERSION = '8';
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 let localDocs = lsGet(LS_CLUBS) || {};
@@ -1002,22 +1002,26 @@ function dropPlayer(p, x, y){
   const r = byId('field').getBoundingClientRect();
   if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
   const fx = (x - r.left) / r.width * 100, fy = (y - r.top) / r.height * 100;
-  const pos = slotPos(c.formation, sideOf(T));
-  let best = -1, bd = 1e9, bestEmpty = -1, bed = 1e9;
+  const pos = slotPos(c.formation, sideOf(T)), W = r.width, H = r.height;
+  const dpx = (px, py) => Math.hypot((px - fx) * W / 100, (py - fy) * H / 100);
+  /* Troca só acontece ao soltar em cima de outro jogador, no lugar onde ele está agora (na vaga ou onde foi arrastado). */
+  let occ = -1, od = 1e9, emp = -1, ed = 1e9;
   pos.forEach((s, i) => {
-    const d = Math.hypot((s.x - fx) * r.width / 100, (s.y - fy) * r.height / 100);
-    if (d < bd){ bd = d; best = i; }
-    if (!c.lineup[i] && d < bed){ bed = d; bestEmpty = i; }
+    const q = c.lineup[i];
+    if (q && q !== p.pid){ const f = S.free[T][q], d = dpx(f ? f.x : s.x, f ? f.y : s.y); if (d < od){ od = d; occ = i; } }
+    if (!q){ const d = dpx(s.x, s.y); if (d < ed){ ed = d; emp = i; } }
   });
-  const near = bd < r.width * .075;
+  const R_OCC = W * .05, R_SLOT = W * .075;
   if (p.from === 'field'){
-    const own = c.lineup.indexOf(p.pid);
-    if (near && best === own){ delete S.free[T][p.pid]; }
-    else if (near){ assign(c, T, best, p.pid); touch(c); }
+    const own = c.lineup.indexOf(p.pid), ownD = own >= 0 ? dpx(pos[own].x, pos[own].y) : 1e9;
+    if (occ >= 0 && od < R_OCC){ assign(c, T, occ, p.pid); touch(c); }
+    else if (ownD < R_SLOT){ delete S.free[T][p.pid]; }
+    else if (emp >= 0 && ed < R_SLOT){ assign(c, T, emp, p.pid); touch(c); }
     else S.free[T][p.pid] = {x:clamp(fx, 3, 97), y:clamp(fy, 3, 97)};
   } else {
-    if (near) assign(c, T, best, p.pid);
-    else if (bestEmpty >= 0){ assign(c, T, bestEmpty, p.pid); S.free[T][p.pid] = {x:clamp(fx, 3, 97), y:clamp(fy, 3, 97)}; }
+    if (occ >= 0 && od < R_OCC) assign(c, T, occ, p.pid);
+    else if (emp >= 0 && ed < R_SLOT) assign(c, T, emp, p.pid);
+    else if (emp >= 0){ assign(c, T, emp, p.pid); S.free[T][p.pid] = {x:clamp(fx, 3, 97), y:clamp(fy, 3, 97)}; }
     else { toast('Time completo. Solte sobre um titular para trocar.'); return; }
     touch(c);
   }
@@ -1123,7 +1127,7 @@ const ACT = {
   'restore-squads': () => {
     if (S.ui.confirm !== 'rst'){ S.ui.confirm = 'rst'; renderSettings(); return; }
     Object.keys(SEED).forEach(id => { const c = S.byId[id]; if (c){ c.squad = seedSquad(id, SEED[id]); c.lineup = Array(11).fill(null); touch(c); } });
-    S.free = {A:{}, B:{}}; S.ui.confirm = null; renderSettings(); render(); toast('Elencos originais restaurados.');
+    applyAdd(); S.free = {A:{}, B:{}}; S.ui.confirm = null; renderSettings(); render(); toast('Elencos originais restaurados.');
   },
   'sample': b => fillSample(b.dataset.team),
   'ci': b => { S.ui.editId = b.dataset.id; S.ui.slot = 0; S.ui.base = null; S.ui.confirm = null; renderSheet(); },
@@ -1285,6 +1289,34 @@ Object.assign(SEED, {
  "vitoria": "1 L. Arcanjo\n35 Fintelman\n2 Britez\n3 Darlan\n4 Camutanga\n5 Riccieli\n12 Tarzia\n13 Ramon\n18 K. Santos\n25 Cacá\n36 L. Cândido\n8 Pochettino\n10 Matheus\n15 Walace\n16 R. Ismael\n19 E. Saverio\n21 Dudu\n26 Edenilson\n32 E. Martínez\n41 W. Sacramento\n44 Baralhas\n46 Almaraz\n77 Laquintana\n88 Zé Vitor\n95 Caique\n7 Marinho\n9 Alex Bruno\n20 Lucas\n23 F. Santos\n28 A. Bispo\n33 Erick\n49 M. Vinicius\n79 Kayzer\n91 Renê\nG. Inácio",
  "juventude": "12 M. Miranda\n13 Jandrei\n21 Ruan\n25 Guruceaga\n31 Zé Henrique\n2 Ewerton\n3 Luan\n4 Wilker Ángel\n5 Cipriano\n22 M. Hermes\n23 Abner\n28 Ruschel\n32 Igor Marques\n34 Rodrigo Sam\n36 Natã\n43 Bernardo\n47 M. Paulo\n55 Hudson\n93 Reginaldo\n6 Sforza\n8 D. Giraldo\n10 Nenê\n16 Jádson\n27 Batalla\n33 L. Fernandes\n44 Mandaca\n72 Peixoto\n77 L. Henrique\n95 Caique\n97 Ênio\n7 G. Veron\n9 Gilberto\n11 Giovanny\n17 Babi\n18 É. Galego\n19 Taliari\n35 Pinna\n90 J. Scatolin\n98 M. Santos\n99 Bilu"
 });
+Object.assign(SEED, {
+ "fortaleza": "1 J. Ricardo\n25 Vinícius\n3 L. Gazal\n4 Luan\n6 Cardona\n12 Kaio Henrique\n13 M. Júnior\n15 Bastos\n22 Mailton\n23 Neris\n28 P. Ricardo\n33 Kauã\n39 Cristovam\n5 Pierre\n8 Ronald\n10 L. Crispim\n20 Jailson\n29 Rodrigo\n35 Bruninho\n37 Ryan\n38 Lucca\n75 Rodriguinho\n88 L. Sasha\n9 Miritello\n11 Vitinho\n16 P. Henrique\n17 N. Fogaça\n19 L. Emanoel\n21 Cantillo\n27 C. Wesley\n32 L. Fernando\n91 Chico\nMagrão",
+ "novorizontino": "1 Lucas\n12 Scapin\n31 César\n93 Jordi\n2 Mádson\n3 Carlinhos\n4 Patrick\n5 Sander\n14 E. Brock\n24 C. Lora\n26 Gabriel\n66 Maykon\n6 Luis\n10 R. Simão\n17 M. Bianqui\n18 Leo Naldi\n19 D. Galo\n28 Marlon\n40 Jardiel\n50 Juninho\n7 R. Barcellos\n8 C. Ortiz\n9 Carlão\n11 Robson\n15 Tavinho\n16 V. Paiva\n27 D. Mathias\n41 Reidiney\n77 Hélio",
+ "vila-nova": "1 H. Leite\n29 Dalberson\n30 G. Átila\n3 Tiago\n4 D. Mendes\n6 Higor\n13 W. Prado\n14 A. Jesus\n16 I. Cariús\n22 Hayner\n23 J. Costa\n5 J. Vieira\n8 W. Maranhão\n10 M. Gabriel\n15 Dudu\n17 G. Dias\n18 Enzo\n20 Nathan\n21 Meritão\n31 Dodô\n33 B. Xavier\n7 André Luis\n9 R. Silva\n11 Ryan Lima\n19 Jackson\n49 Dellatorre\n70 E. Lima\n99 Janderson\nS. Souza\nElias\nW. Formiga\nP. Romano\nCaio Marcelo\nKerlon\nRodrigo\nPuskas\nRuan Ribeiro"
+});
+/* Jogadores que faltavam em elencos já cadastrados. Entram uma única vez, sem mexer no que o usuário editou. */
+const ADD = {
+ "palmeiras": "29 M. Bilong\n37 Fabiano\n39 Heittor\n41 Eduardo\n43 Benedetti\n44 Kone\n45 E. Machado\n46 Derick\n48 Larsson\n56 Arthur",
+ "bahia": "81 Fábio",
+ "vasco": "40 P. Gabriel\n45 Loide\n50 G. Guimarães",
+ "fluminense": "98 Vitor Eudes\n28 Riquelme\n31 K. Borges\n33 Gorgulho\n34 W. Natã\n37 Breno\n38 I. Pelé\n39 K. Samuel\n41 R. Sales\n42 J. Pedro\n44 Jemmes\n46 J. Fidelis\n47 P. Guilherme\n48 Peter\n49 Enzo",
+ "sao-paulo": "6 Cédric\n13 E. Díaz\nIago\n32 P. Lima\n40 I. Felisberto\n41 J. Pedro\n34 Tetê\n39 P. Sérgio\n46 P. Ferreira",
+ "gremio": "40 Forneck\n43 L. Eduardo\n47 Roger\n48 J. Borne\n49 Lucca\n50 Zortea"
+};
+function applyAdd(){
+  Object.keys(ADD).forEach(id => {
+    const c = S.byId[id]; if (!c) return;
+    let changed = false;
+    ADD[id].split('\n').forEach((l, i) => {
+      const pid = 's_' + id + '_x' + (i + 1);
+      if (c.squad.some(p => p.id === pid)) return;
+      const r = parseLine(l, c); if (!r || !r.name) return;
+      if (c.squad.some(p => p.name.toLowerCase() === r.name.toLowerCase())) return;
+      c.squad.push({id:pid, name:r.name.slice(0, 28), num:r.num}); changed = true;
+    });
+    if (changed) touch(c);
+  });
+}
 function seedSquad(id, txt){
   const tmp = {squad:[]};
   txt.split('\n').forEach((l, i) => {
@@ -1302,6 +1334,7 @@ if (ls && ls.sel){ if (S.byId[ls.sel.A]) S.sel.A = ls.sel.A; if (S.byId[ls.sel.B
 fixSel();
 S.set = Object.assign({theme:'auto', names:true, finger:'auto', pen:false}, lsGet(LS_SET) || {});
 if (!['auto','on','off'].includes(S.set.finger)) S.set.finger = 'auto';
+if (S.set.seedRev !== '8'){ applyAdd(); S.set.seedRev = '8'; saveSet(); }
 applySettings();
 showScreen('home');
 connectDb();
